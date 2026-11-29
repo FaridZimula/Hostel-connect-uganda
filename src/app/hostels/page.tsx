@@ -1,0 +1,255 @@
+'use client';
+
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import Navbar from '@/components/Navbar';
+import HostelCard from '@/components/HostelCard';
+import AuthModal from '@/components/AuthModal';
+import Footer from '@/components/Footer';
+import FaIcon from '@/components/FaIcon';
+import { Hostel } from '@/types';
+import { INITIAL_HOSTELS } from '@/lib/data-store';
+import { expandHostelsToRoomCards } from '@/lib/utils';
+
+type CategoryKey = 'all' | 'featured' | 'just-for-you' | 'custodians';
+
+const CATEGORY_META: Record<CategoryKey, { title: string; subtitle: string; badge: string }> = {
+  all: {
+    title: 'All Hostels & Rooms',
+    subtitle: 'Browse every verified student room across Makerere, MUBS, Kyambogo, KIU & UCU.',
+    badge: 'All Listings',
+  },
+  featured: {
+    title: 'Featured Hostels & Rooms',
+    subtitle: 'Hand-picked student rooms with guaranteed amenities, verified custodians & close campus proximity.',
+    badge: 'Direct Custodian Verified',
+  },
+  'just-for-you': {
+    title: 'Just For You',
+    subtitle: 'Curated campus rooms matched to your university & budget with guided inspections.',
+    badge: 'Campus Curated',
+  },
+  custodians: {
+    title: 'Hostels Added by Custodians',
+    subtitle: 'Official room cards — unlock direct custodian phone, WhatsApp & walk-in address with no broker.',
+    badge: 'Self-Approach • Zero Brokers',
+  },
+};
+
+function CategoryHostelsContent() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  const rawCategory = (searchParams.get('category') || 'all').toLowerCase();
+  const activeCategory: CategoryKey =
+    rawCategory === 'featured' || rawCategory === 'just-for-you' || rawCategory === 'custodians'
+      ? rawCategory
+      : 'all';
+  const campusParam = searchParams.get('campus') || '';
+
+  const [hostels, setHostels] = useState<Hostel[]>(INITIAL_HOSTELS);
+  const [shortlist, setShortlist] = useState<string[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+
+  useEffect(() => {
+    fetch('/api/v1/hostels')
+      .then(r => r.json())
+      .then(data => {
+        if (data.success && Array.isArray(data.hostels) && data.hostels.length > 0) {
+          setHostels(data.hostels);
+        }
+      })
+      .catch(() => {});
+
+    try {
+      const saved = localStorage.getItem('hostel_connect_shortlist');
+      if (saved) setShortlist(JSON.parse(saved));
+    } catch {}
+  }, []);
+
+  const handleToggleShortlist = (hostel: Hostel) => {
+    setShortlist(prev => {
+      const next = prev.includes(hostel.id)
+        ? prev.filter(id => id !== hostel.id)
+        : [...prev, hostel.id];
+      localStorage.setItem('hostel_connect_shortlist', JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const categoryHostels = useMemo(() => {
+    return hostels.filter(h => {
+      if (h.approvalStatus === 'pending' || h.approvalStatus === 'rejected') return false;
+
+      if (campusParam && !h.campus.toLowerCase().includes(campusParam.toLowerCase())) {
+        return false;
+      }
+
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const match =
+          h.name.toLowerCase().includes(q) ||
+          h.area.toLowerCase().includes(q) ||
+          h.campus.toLowerCase().includes(q);
+        if (!match) return false;
+      }
+
+      if (activeCategory === 'just-for-you') return h.status !== 'claimed';
+      if (activeCategory === 'custodians') return h.status === 'claimed';
+      return true;
+    });
+  }, [hostels, activeCategory, campusParam, searchQuery]);
+
+  const roomCards = useMemo(() => {
+    const cards = expandHostelsToRoomCards(categoryHostels);
+    if (activeCategory === 'featured') {
+      cards.sort((a, b) => (b.hostel.ratingAvg || 0) - (a.hostel.ratingAvg || 0));
+    }
+    return cards;
+  }, [categoryHostels, activeCategory]);
+
+  const meta = CATEGORY_META[activeCategory];
+
+  const handleCategorySwitch = (key: CategoryKey) => {
+    const params = new URLSearchParams();
+    if (key !== 'all') params.set('category', key);
+    if (campusParam) params.set('campus', campusParam);
+    const qs = params.toString();
+    router.push(qs ? `/hostels?${qs}` : '/hostels');
+  };
+
+  return (
+    <div className="min-h-screen bg-[#f7f8fc] flex flex-col font-sans">
+      <Navbar
+        onOpenAuth={(mode) => {
+          setAuthMode(mode || 'login');
+          setIsAuthOpen(true);
+        }}
+      />
+
+      <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 space-y-5">
+        {/* Back button + Category Header */}
+        <div className="space-y-3">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 hover:text-[#0f3a98] bg-white border border-slate-200 px-3.5 py-1.5 rounded-lg transition shadow-2xs"
+          >
+            <FaIcon icon="fa-solid fa-arrow-left" className="text-xs text-[#0f3a98]" />
+            <span>Back to Home</span>
+          </Link>
+
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="text-center md:text-left flex flex-col items-center md:items-start">
+              <h1 className="text-[24px] sm:text-[28px] font-semibold text-[#0f3a98] tracking-tight leading-tight">
+                {campusParam ? `${meta.title} • ${campusParam}` : meta.title}
+              </h1>
+              <p className="text-[14px] sm:text-[15px] text-slate-500 font-normal mt-1.5 max-w-2xl leading-snug">
+                {meta.subtitle} ({roomCards.length} room{roomCards.length !== 1 ? 's' : ''})
+              </p>
+            </div>
+
+            {/* Quick Search */}
+            <div className="relative w-full md:w-72 shrink-0">
+              <FaIcon icon="fa-solid fa-magnifying-glass" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Filter by hostel, area, campus..."
+                className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0f3a98]"
+              />
+            </div>
+          </div>
+
+          {/* Category Switcher Pills */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            {(
+              [
+                { key: 'all', label: 'All Hostels' },
+                { key: 'featured', label: 'Featured' },
+                { key: 'just-for-you', label: 'Just For You' },
+                { key: 'custodians', label: 'Added by Custodians' },
+              ] as { key: CategoryKey; label: string }[]
+            ).map(tab => {
+              const active = activeCategory === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  onClick={() => handleCategorySwitch(tab.key)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition shrink-0 ${
+                    active
+                      ? 'bg-[#0f3a98] text-white shadow-xs'
+                      : 'bg-white text-slate-600 border border-slate-200 hover:border-[#0f3a98] hover:text-[#0f3a98]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Grid of Hostels */}
+        {roomCards.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
+            <FaIcon icon="fa-solid fa-hotel" className="text-4xl text-slate-300 mx-auto" />
+            <h3 className="font-medium text-slate-800 text-base">No hostels found in this category</h3>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto">
+              Try clearing your search or switching to another category above.
+            </p>
+            <button
+              onClick={() => {
+                setSearchQuery('');
+                handleCategorySwitch('all');
+              }}
+              className="px-4 py-2 rounded-xl bg-[#0f3a98] text-white text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <FaIcon icon="fa-solid fa-rotate-left" className="text-xs" />
+              <span>View All Hostels</span>
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+            {roomCards.map(entry => (
+              <HostelCard
+                key={entry.cardKey}
+                hostel={entry.hostel}
+                room={entry.room}
+                roomIndex={entry.roomIndex}
+                fullWidth
+                isShortlisted={shortlist.includes(entry.hostel.id)}
+                onToggleShortlist={handleToggleShortlist}
+              />
+            ))}
+          </div>
+        )}
+      </main>
+
+      <AuthModal
+        isOpen={isAuthOpen}
+        initialMode={authMode}
+        onClose={() => setIsAuthOpen(false)}
+      />
+
+      <Footer />
+    </div>
+  );
+}
+
+export default function CategoryHostelsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#f7f8fc] flex items-center justify-center text-sm text-slate-500">
+          Loading hostels...
+        </div>
+      }
+    >
+      <CategoryHostelsContent />
+    </Suspense>
+  );
+}
+

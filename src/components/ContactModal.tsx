@@ -1,0 +1,1554 @@
+'use client';
+
+import React, { useState, useEffect, useRef } from 'react';
+import { Hostel, Offer } from '@/types';
+import { useAuth } from '@/lib/auth-context';
+import { formatUGX, getPhoneDialerLink, getWhatsAppDeepLink } from '@/lib/utils';
+import FaIcon from './FaIcon';
+
+interface ContactModalProps {
+  hostel: Hostel;
+  offers: Offer[];
+  isOpen: boolean;
+  onClose: () => void;
+  onRequireAuth: () => void;
+}
+
+const DEFAULT_BROKER_AVATARS = [
+  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=256&q=80',
+  'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=256&q=80',
+  'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=256&q=80',
+  'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=256&q=80',
+];
+
+/** Circular avatar for hostel brokers and custodians with graceful initials fallback. */
+function BrokerAvatar({
+  name,
+  avatarUrl,
+  isCustodian = false,
+}: {
+  name: string;
+  avatarUrl?: string;
+  isCustodian?: boolean;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+  useEffect(() => {
+    setImgFailed(false);
+  }, [avatarUrl]);
+  const initials = name
+    .replace(/\(.*?\)/g, '')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((n) => n[0]?.toUpperCase() ?? '')
+    .join('');
+
+  return (
+    <div className="relative w-20 h-20 shrink-0">
+      {avatarUrl && !imgFailed ? (
+        <img
+          src={avatarUrl}
+          alt={name}
+          onError={() => setImgFailed(true)}
+          className="w-20 h-20 rounded-full object-cover border-4 border-white ring-2 ring-[#0f3a98]/20 shadow-md bg-white"
+        />
+      ) : (
+        <div className="w-20 h-20 rounded-full bg-[#e8effc] text-[#0f3a98] font-bold text-lg flex items-center justify-center border-4 border-white ring-2 ring-[#0f3a98]/20 shadow-md">
+          {isCustodian ? <FaIcon icon="fa-solid fa-shield-halved" className="text-2xl text-[#0f3a98]" /> : initials}
+        </div>
+      )}
+      <div
+        className="absolute bottom-0.5 right-0.5 w-6 h-6 rounded-full bg-[#0f3a98] border-2 border-white flex items-center justify-center text-[10px] text-[#ffbe00] shadow-xs"
+        title="Verified Member"
+      >
+        <FaIcon icon={isCustodian ? 'fa-solid fa-shield-halved' : 'fa-solid fa-check'} />
+      </div>
+    </div>
+  );
+}
+
+/** Pill badge clearly showing whether the broker is a student or communal resident. */
+function ResidentTypeBadge({ residentType }: { residentType?: 'student' | 'communal' }) {
+  const isStudent = residentType === 'student';
+  return (
+    <span
+      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold whitespace-nowrap shadow-xs ${
+        isStudent ? 'bg-[#ffbe00] text-[#0f3a98]' : 'bg-white text-[#0f3a98]'
+      }`}
+    >
+      <FaIcon
+        icon={isStudent ? 'fa-solid fa-graduation-cap' : 'fa-solid fa-house-user'}
+        className="text-[9px] text-[#0f3a98]"
+      />
+      <span>{isStudent ? 'Student Broker' : 'Communal Resident'}</span>
+    </span>
+  );
+}
+
+/** Clean white profile hero card with inset cover banner, overlapping avatar, and 3-column stats bar. */
+function BrokerProfileHeader({
+  name,
+  subtitle,
+  avatarUrl,
+  isCustodian = false,
+  residentType,
+  stats,
+}: {
+  name: string;
+  subtitle?: string;
+  avatarUrl?: string;
+  isCustodian?: boolean;
+  residentType?: 'student' | 'communal';
+  stats: { value: string; label: string }[];
+}) {
+  return (
+    <div className="bg-white pb-3 border-b border-blue-100">
+      {/* Inset Rounded Cover Banner */}
+      <div className="px-3 pt-3">
+        <div className="relative h-24 rounded-2xl bg-[#0f3a98] overflow-hidden flex items-start justify-end p-2.5">
+          {/* Subtle decorative flat rings */}
+          <span className="pointer-events-none -bottom-10 -left-8 absolute w-32 h-32 rounded-full bg-white/[0.07]" />
+          <span className="pointer-events-none -top-10 -right-8 absolute w-28 h-28 rounded-full bg-white/[0.08]" />
+
+          {/* Top-right role pill */}
+          <div className="relative z-10">
+            {isCustodian ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-white text-[#0f3a98] whitespace-nowrap shadow-xs">
+                <FaIcon icon="fa-solid fa-circle-check" className="text-[10px] text-[#0f3a98]" />
+                <span>Official Custodian</span>
+              </span>
+            ) : (
+              <ResidentTypeBadge residentType={residentType ?? 'communal'} />
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Overlapping Centered Profile Picture */}
+      <div className="relative z-10 -mt-10 flex justify-center">
+        <BrokerAvatar name={name} avatarUrl={avatarUrl} isCustodian={isCustodian} />
+      </div>
+
+      {/* Centered Name & Clean Bio */}
+      <div className="px-5 pt-2.5 text-center">
+        <h4 className="font-bold text-[#0f3a98] text-lg leading-snug">
+          {name}
+        </h4>
+        {subtitle && (
+          <p className="mt-0.5 text-xs text-slate-500 font-normal max-w-xs mx-auto leading-relaxed">
+            {subtitle}
+          </p>
+        )}
+      </div>
+
+      {/* Rounded 3-Column Metrics Strip */}
+      <div className="mx-3 mt-3.5 rounded-2xl bg-[#edf2fc]/80 border border-blue-100 py-2.5 px-2 grid grid-cols-3 divide-x divide-blue-200/70 text-center">
+        {stats.map((item) => (
+          <div key={item.label} className="px-1.5">
+            <div className="text-sm font-bold text-[#0f3a98] leading-tight truncate">
+              {item.value}
+            </div>
+            <div className="text-[10px] text-slate-500 font-medium mt-0.5 truncate">
+              {item.label}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Spacious theme-blue pricing card row with icon, title, subtitle, and prominent amount. */
+function PriceBarButton({
+  label,
+  subtitle,
+  icon = 'fa-solid fa-tag',
+  children,
+}: {
+  label: string;
+  subtitle?: string;
+  icon?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="w-full min-h-[74px] px-4 py-3.5 rounded-2xl bg-[#0f3a98] text-white border border-[#0a2666] shadow-sm flex items-center justify-between gap-3">
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+          <FaIcon icon={icon} className="text-sm text-[#ffbe00]" />
+        </div>
+        <div className="min-w-0 text-left">
+          <div className="text-xs sm:text-[13px] text-white font-semibold uppercase tracking-wide truncate">
+            {label}
+          </div>
+          {subtitle && (
+            <div className="text-[11px] text-blue-100 font-normal truncate mt-0.5">
+              {subtitle}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="text-sm sm:text-base font-bold text-white flex items-center gap-1.5 whitespace-nowrap shrink-0">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Shared MTN MoMo / Airtel Money network selector using official brand icons. */
+function MomoProviderToggle({
+  provider,
+  onChange,
+}: {
+  provider: 'mtn' | 'airtel';
+  onChange: (next: 'mtn' | 'airtel') => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-2 text-xs">
+      <button
+        type="button"
+        onClick={() => onChange('mtn')}
+        className={`py-2 px-2 sm:px-3 rounded-lg border flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
+          provider === 'mtn'
+            ? 'border-[#ffbe00] bg-[#ffbe00]/15 text-[#0f3a98]'
+            : 'border-slate-200 bg-white text-slate-600'
+        }`}
+      >
+        <img
+          src="/MTN%20mobile%20money.png"
+          alt="MTN MoMo"
+          className="h-4 sm:h-5 w-auto object-contain rounded-sm shrink-0"
+        />
+        <span className="whitespace-nowrap">MTN MoMo</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => onChange('airtel')}
+        className={`py-2 px-2 sm:px-3 rounded-lg border flex items-center justify-center gap-1.5 text-[11px] sm:text-xs font-medium whitespace-nowrap transition ${
+          provider === 'airtel'
+            ? 'border-[#0f3a98] bg-[#e8effc] text-[#0f3a98]'
+            : 'border-slate-200 bg-white text-slate-600'
+        }`}
+      >
+        <img
+          src="/Airtel%20mobile%20money.jpg"
+          alt="Airtel Money"
+          className="w-4 h-4 sm:w-5 sm:h-5 object-cover rounded-sm shrink-0"
+        />
+        <span className="whitespace-nowrap">Airtel Money</span>
+      </button>
+    </div>
+  );
+}
+
+interface BrokerBookingConfirmation {
+  ref: string;
+  timing: 'now_momo' | 'after_inspection';
+  afterMethod?: 'mobile_money' | 'cash';
+  provider?: 'mtn' | 'airtel';
+  phone?: string;
+  meetingDate: string;
+  meetingTime: string;
+  meetingLocation: string;
+}
+
+/** Payment and meetup scheduling workflow for broker inspection. */
+function BrokerInspectionCheckout({
+  hostelId,
+  brokerId,
+  brokerName,
+  area,
+  campus,
+  feeUgx,
+}: {
+  hostelId: string;
+  brokerId: string;
+  brokerName: string;
+  area: string;
+  campus: string;
+  feeUgx: number;
+}) {
+  const storageKey = `hc_broker_booking_${hostelId}_${brokerId}`;
+  const todayIso = new Date().toISOString().split('T')[0];
+  const [timing, setTiming] = useState<'now_momo' | 'after_inspection'>('now_momo');
+  const [afterMethod, setAfterMethod] = useState<'mobile_money' | 'cash'>('mobile_money');
+  const [provider, setProvider] = useState<'mtn' | 'airtel'>('mtn');
+  const [phone, setPhone] = useState('');
+  const [meetingDate, setMeetingDate] = useState(todayIso);
+  const [meetingTime, setMeetingTime] = useState('10:00');
+  const [meetingLocation, setMeetingLocation] = useState(`${campus} Main Gate`);
+  const [step, setStep] = useState<'form' | 'prompting' | 'confirmed'>('form');
+  const [error, setError] = useState('');
+  const [booking, setBooking] = useState<BrokerBookingConfirmation | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        setBooking(JSON.parse(saved));
+        setStep('confirmed');
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [storageKey]);
+
+  const feeLabel = feeUgx > 0 ? formatUGX(feeUgx) : 'Free';
+  const usesMomo = timing === 'now_momo' || afterMethod === 'mobile_money';
+  const suggestedLocations = [
+    `${campus} Main Gate`,
+    `${area} Stage`,
+  ];
+
+  const handleConfirm = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+
+    if (!meetingDate || !meetingTime || !meetingLocation.trim()) {
+      setError('Please specify the inspection date, time, and meetup location.');
+      return;
+    }
+
+    if (usesMomo && (!phone.trim() || phone.replace(/\D/g, '').length < 9)) {
+      setError('Please enter a valid Ugandan Mobile Money number.');
+      return;
+    }
+
+    const finalize = () => {
+      const confirmation: BrokerBookingConfirmation = {
+        ref: timing === 'now_momo'
+          ? `MOMO-INSP-${Math.floor(100000 + Math.random() * 900000)}`
+          : `INSP-PASS-${Math.floor(100000 + Math.random() * 900000)}`,
+        timing,
+        afterMethod: timing === 'after_inspection' ? afterMethod : undefined,
+        provider: usesMomo ? provider : undefined,
+        phone: usesMomo ? phone.trim() : undefined,
+        meetingDate,
+        meetingTime,
+        meetingLocation: meetingLocation.trim(),
+      };
+      setBooking(confirmation);
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(confirmation));
+      } catch {
+        // ignore storage errors
+      }
+      setStep('confirmed');
+    };
+
+    if (timing === 'now_momo') {
+      setStep('prompting');
+      setTimeout(finalize, 2200);
+    } else {
+      finalize();
+    }
+  };
+
+  const resetChoice = () => {
+    setBooking(null);
+    setStep('form');
+    setError('');
+    try {
+      localStorage.removeItem(storageKey);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  if (step === 'confirmed' && booking) {
+    const methodLabel = booking.timing === 'now_momo'
+      ? `Paid Now via ${booking.provider === 'airtel' ? 'Airtel Money' : 'MTN MoMo'}`
+      : booking.afterMethod === 'mobile_money'
+        ? `Pay After Inspection via ${booking.provider === 'airtel' ? 'Airtel Money' : 'MTN MoMo'}`
+        : 'Pay Cash After Inspection';
+
+    return (
+      <div className="p-4 rounded-xl bg-white border-2 border-[#0f3a98] space-y-2.5 shadow-xs">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0f3a98] text-white text-[11px] font-semibold">
+            <FaIcon icon="fa-solid fa-circle-check" className="text-[#ffbe00] text-xs" />
+            <span>{booking.timing === 'now_momo' ? 'Inspection Fee Paid' : 'Inspection Scheduled'}</span>
+          </span>
+          <span className="text-[11px] font-mono text-[#0f3a98] font-semibold">{booking.ref}</span>
+        </div>
+
+        <div className="text-xs text-slate-700 leading-relaxed">
+          <strong className="text-[#0f3a98]">{brokerName}</strong> has been booked to meet you for your{' '}
+          <strong className="text-[#0f3a98]">{area}</strong> room inspection.
+        </div>
+
+        {/* Scheduled Meetup Date, Time & Location */}
+        {(booking.meetingDate || booking.meetingTime || booking.meetingLocation) && (
+          <div className="bg-[#f8fafc] border border-blue-200 rounded-xl p-3 space-y-1.5 text-[11px]">
+            {(booking.meetingDate || booking.meetingTime) && (
+              <div className="flex items-center justify-between gap-2 text-[#0f3a98]">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <FaIcon icon="fa-solid fa-calendar-days" className="text-[#ffbe00]" />
+                  <span>Date & Time</span>
+                </span>
+                <span className="font-semibold">
+                  {[booking.meetingDate, booking.meetingTime].filter(Boolean).join(' at ')}
+                </span>
+              </div>
+            )}
+            {booking.meetingLocation && (
+              <div className="flex items-start justify-between gap-2 text-[#0f3a98]">
+                <span className="flex items-center gap-1.5 font-medium shrink-0">
+                  <FaIcon icon="fa-solid fa-location-dot" className="text-[#ffbe00]" />
+                  <span>Meetup Spot</span>
+                </span>
+                <span className="font-semibold text-right">{booking.meetingLocation}</span>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="bg-[#e8effc] px-3 py-2 rounded-lg text-[11px] text-[#0f3a98] font-medium flex items-center justify-between gap-2 flex-wrap">
+          <span>Payment Option: <strong>{methodLabel}</strong></span>
+          {booking.phone && <span className="font-mono">+256 {booking.phone}</span>}
+        </div>
+
+        <button
+          type="button"
+          onClick={resetChoice}
+          className="text-[11px] text-[#0f3a98] hover:underline font-medium"
+        >
+          Change schedule or payment option
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-4 rounded-xl bg-white border border-blue-200 space-y-3 shadow-xs">
+      <div className="text-xs font-semibold text-[#0f3a98] text-center">
+        Schedule Inspection & Payment ({feeLabel})
+      </div>
+
+      {error && (
+        <div className="text-xs text-[#0f3a98] bg-[#ffbe00]/20 px-2.5 py-1.5 rounded-lg font-medium flex items-center gap-1.5">
+          <FaIcon icon="fa-solid fa-circle-exclamation" className="text-[#0f3a98]" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {step === 'prompting' ? (
+        <div className="p-4 rounded-xl bg-[#0f3a98] text-white text-center space-y-2 animate-pulse">
+          <FaIcon icon="fa-solid fa-spinner" className="animate-spin text-xl text-[#ffbe00]" />
+          <div className="text-xs font-medium">Sending Mobile Money prompt to your phone...</div>
+          <div className="text-[11px] text-blue-200">
+            Please enter your PIN on +256 {phone} to approve {feeLabel} for {meetingDate} at {meetingTime}.
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={handleConfirm} className="space-y-3">
+          {/* Specific Date, Time & Meetup Location */}
+          <div className="p-3 rounded-xl bg-[#e8effc]/55 border border-blue-100 space-y-2.5">
+            <div className="text-[11px] font-semibold text-[#0f3a98] text-center flex items-center justify-center gap-1.5">
+              <FaIcon icon="fa-solid fa-calendar-days" className="text-[#ffbe00]" />
+              <span>Set Date, Time & Meetup Location</span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] font-medium text-[#0f3a98] mb-1">
+                  Inspection Date
+                </label>
+                <input
+                  type="date"
+                  required
+                  min={todayIso}
+                  value={meetingDate}
+                  onChange={(e) => setMeetingDate(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-blue-200 bg-white text-xs text-slate-800 focus:outline-hidden focus:border-[#0f3a98]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-medium text-[#0f3a98] mb-1">
+                  Specific Time
+                </label>
+                <input
+                  type="time"
+                  required
+                  value={meetingTime}
+                  onChange={(e) => setMeetingTime(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-blue-200 bg-white text-xs text-slate-800 focus:outline-hidden focus:border-[#0f3a98]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-medium text-[#0f3a98] mb-1">
+                Meetup Location with Broker
+              </label>
+              <div className="flex items-center rounded-lg border border-blue-200 focus-within:border-[#0f3a98] bg-white overflow-hidden">
+                <span className="pl-2.5 pr-1.5 text-xs text-[#ffbe00] shrink-0">
+                  <FaIcon icon="fa-solid fa-location-dot" />
+                </span>
+                <input
+                  type="text"
+                  required
+                  placeholder={`e.g. ${campus} Main Gate or ${area} Stage`}
+                  value={meetingLocation}
+                  onChange={(e) => setMeetingLocation(e.target.value)}
+                  className="w-full pr-3 py-1.5 focus:outline-hidden text-xs text-slate-800 bg-transparent"
+                />
+              </div>
+
+              {/* Quick meetup spot suggestions */}
+              <div className="flex flex-wrap gap-1.5 mt-1.5">
+                {suggestedLocations.map((spot) => (
+                  <button
+                    key={spot}
+                    type="button"
+                    onClick={() => setMeetingLocation(spot)}
+                    className={`text-[10px] px-2 py-0.5 rounded-full border transition ${
+                      meetingLocation === spot
+                        ? 'bg-[#0f3a98] text-white border-[#0f3a98]'
+                        : 'bg-white text-[#0f3a98] border-blue-200 hover:border-[#0f3a98]'
+                    }`}
+                  >
+                    {spot}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Timing Option: Pay First via Mobile Money OR Pay After Inspection */}
+          <div className="space-y-2">
+            <div className="text-[11px] font-semibold text-[#0f3a98] text-center">
+              Choose Inspection Fee Payment Option
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => { setTiming('now_momo'); setError(''); }}
+                className={`p-2.5 rounded-xl border text-left transition flex flex-col gap-0.5 ${
+                  timing === 'now_momo'
+                    ? 'border-[#0f3a98] bg-[#0f3a98] text-white shadow-xs'
+                    : 'border-slate-200 bg-[#f8fafc] text-slate-700 hover:border-blue-300'
+                }`}
+              >
+                <span className="font-semibold text-[11px] flex items-center gap-1.5">
+                  <FaIcon icon="fa-solid fa-mobile-screen-button" className={timing === 'now_momo' ? 'text-[#ffbe00]' : 'text-[#0f3a98]'} />
+                  <span>Pay First Now</span>
+                </span>
+                <span className={`text-[10px] ${timing === 'now_momo' ? 'text-white/80' : 'text-slate-500'}`}>
+                  Mobile Money
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => { setTiming('after_inspection'); setError(''); }}
+                className={`p-2.5 rounded-xl border text-left transition flex flex-col gap-0.5 ${
+                  timing === 'after_inspection'
+                    ? 'border-[#0f3a98] bg-[#0f3a98] text-white shadow-xs'
+                    : 'border-slate-200 bg-[#f8fafc] text-slate-700 hover:border-blue-300'
+                }`}
+              >
+                <span className="font-semibold text-[11px] flex items-center gap-1.5">
+                  <FaIcon icon="fa-solid fa-clock" className={timing === 'after_inspection' ? 'text-[#ffbe00]' : 'text-[#0f3a98]'} />
+                  <span>After Inspection</span>
+                </span>
+                <span className={`text-[10px] ${timing === 'after_inspection' ? 'text-white/80' : 'text-slate-500'}`}>
+                  Pay broker on tour
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {timing === 'after_inspection' && (
+            <div className="space-y-1.5 bg-[#e8effc]/60 p-2.5 rounded-xl border border-blue-100">
+              <div className="text-[11px] font-medium text-[#0f3a98] text-center">
+                How will you pay the broker after inspection?
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => { setAfterMethod('mobile_money'); setError(''); }}
+                  className={`py-1.5 px-2 rounded-lg border text-[11px] font-medium flex items-center justify-center gap-1.5 transition ${
+                    afterMethod === 'mobile_money'
+                      ? 'border-[#0f3a98] bg-white text-[#0f3a98] shadow-xs'
+                      : 'border-transparent bg-white/60 text-slate-600'
+                  }`}
+                >
+                  <FaIcon icon="fa-solid fa-mobile-screen" className="text-[#ffbe00]" />
+                  <span>Mobile Money</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setAfterMethod('cash'); setError(''); }}
+                  className={`py-1.5 px-2 rounded-lg border text-[11px] font-medium flex items-center justify-center gap-1.5 transition ${
+                    afterMethod === 'cash'
+                      ? 'border-[#0f3a98] bg-white text-[#0f3a98] shadow-xs'
+                      : 'border-transparent bg-white/60 text-slate-600'
+                  }`}
+                >
+                  <FaIcon icon="fa-solid fa-money-bill-wave" className="text-[#ffbe00]" />
+                  <span>Cash in Hand</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {usesMomo && (
+            <>
+              <MomoProviderToggle provider={provider} onChange={setProvider} />
+              <div className="flex items-center rounded-lg border border-blue-200 focus-within:border-[#0f3a98] bg-white overflow-hidden">
+                <span className="pl-3 pr-2 py-2 text-xs text-slate-400 font-medium select-none shrink-0 border-r border-blue-100">
+                  +256
+                </span>
+                <input
+                  type="tel"
+                  required
+                  placeholder={timing === 'now_momo' ? '770 000 000 (MoMo number to pay now)' : '770 000 000 (MoMo number for tour)'}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="w-full px-3 py-2 focus:outline-hidden text-xs text-slate-800 bg-transparent"
+                />
+              </div>
+            </>
+          )}
+
+          <button
+            type="submit"
+            className="w-full px-4 py-2.5 rounded-xl bg-[#0f3a98] hover:bg-[#0a2666] text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition"
+          >
+            <FaIcon
+              icon={timing === 'now_momo' ? 'fa-solid fa-shield-halved' : 'fa-solid fa-calendar-check'}
+              className="text-xs text-[#ffbe00]"
+            />
+            <span>
+              {timing === 'now_momo'
+                ? `Pay Inspection Fee (${feeLabel}) & Book`
+                : afterMethod === 'mobile_money'
+                  ? `Book Meetup (Pay ${provider === 'airtel' ? 'Airtel Money' : 'MTN MoMo'} After)`
+                  : 'Book Meetup (Pay Cash After)'}
+            </span>
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+export default function ContactModal({
+  hostel,
+  offers,
+  isOpen,
+  onClose,
+  onRequireAuth
+}: ContactModalProps) {
+  const { currentUser, isAuthenticated } = useAuth();
+  const [acknowledgedOffers, setAcknowledgedOffers] = useState<Record<string, boolean>>({});
+  const [brokerNoticePending, setBrokerNoticePending] = useState<Offer | null>(null);
+
+  // Connection Fee State (UGX 5,000)
+  const CONNECTION_FEE_UGX = 5000;
+  const [unlockedHostels, setUnlockedHostels] = useState<string[]>([]);
+  const [momoProvider, setMomoProvider] = useState<'mtn' | 'airtel'>('mtn');
+  const [momoPhone, setMomoPhone] = useState('');
+  const [isPayingFee, setIsPayingFee] = useState(false);
+  const [paymentStep, setPaymentStep] = useState<'form' | 'prompting' | 'paid'>('form');
+  const [paymentRef, setPaymentRef] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+
+  // Broker / Connection searching animation state (runs for EVERY hostel before revealing price & contact)
+  const [brokerSearchState, setBrokerSearchState] = useState<'searching' | 'matched'>('searching');
+  const [searchStep, setSearchStep] = useState(0);
+  const [searchProgress, setSearchProgress] = useState(0);
+  const [matchedBrokerIndex, setMatchedBrokerIndex] = useState(0);
+
+  const verifiedBrokers = [
+    {
+      name: 'Brian Mukasa',
+      title: 'Senior Campus Scout',
+      residentType: 'student' as const,
+      avatarUrl: DEFAULT_BROKER_AVATARS[0],
+      phone: '+256701234567',
+      whatsapp: '256701234567',
+      rating: 4.9,
+      reviews: 142,
+      distance: '320m away',
+      eta: 'Arrives in ~8 mins',
+      accessFeeUgx: 10000,
+      verifiedId: 'SCOUT-UG-8821',
+      campus: hostel?.campus || 'Makerere University',
+      area: hostel?.area || 'Kikoni'
+    },
+    {
+      name: 'Brenda Ainembabye',
+      title: 'Lead Student Guide',
+      residentType: 'student' as const,
+      avatarUrl: DEFAULT_BROKER_AVATARS[1],
+      phone: '+256772345678',
+      whatsapp: '256772345678',
+      rating: 4.8,
+      reviews: 98,
+      distance: '450m away',
+      eta: 'Arrives in ~12 mins',
+      accessFeeUgx: 10000,
+      verifiedId: 'SCOUT-UG-5419',
+      campus: hostel?.campus || 'Makerere University',
+      area: hostel?.area || 'Kikoni'
+    },
+    {
+      name: 'Ronald Ssempa',
+      title: 'Vetted Area Coordinator',
+      residentType: 'communal' as const,
+      avatarUrl: DEFAULT_BROKER_AVATARS[2],
+      phone: '+256705678901',
+      whatsapp: '256705678901',
+      rating: 4.9,
+      reviews: 175,
+      distance: '500m away',
+      eta: 'Arrives in ~15 mins',
+      accessFeeUgx: 5000,
+      verifiedId: 'SCOUT-UG-9102',
+      campus: hostel?.campus || 'Makerere University',
+      area: hostel?.area || 'Kikoni'
+    }
+  ];
+
+  // Load unlocked hostels from localStorage
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('hostel_connect_unlocked');
+      if (saved) {
+        setUnlockedHostels(JSON.parse(saved));
+      }
+    } catch (e) {
+      // fallback
+    }
+  }, []);
+
+  const isUnlocked = hostel ? unlockedHostels.includes(hostel.id) : false;
+  const hostelOffers = hostel ? offers.filter(o => o.hostelId === hostel.id) : [];
+  // Strictly ONLY hostels added/claimed by custodians get the Official Custodian Listing screen
+  const hasCustodian = hostel ? hostel.status === 'claimed' : false;
+
+  // Fixed semester price matching the listing card (no ambiguous ranges)
+  const minRentUgx = hostel?.rooms?.length ? Math.min(...hostel.rooms.map(r => r.rentUgx)) : 0;
+  const roomPriceLabel = minRentUgx > 0 ? formatUGX(minRentUgx) : 'Contact for rate';
+
+  // If uploaded by custodian, strictly NO brokers are shown since the student approaches the hostel themselves directly!
+  const effectiveOffers: Offer[] = (hostel && hasCustodian)
+    ? (hostelOffers.filter(o => o.userRole === 'custodian').length > 0
+        ? hostelOffers.filter(o => o.userRole === 'custodian')
+        : [
+            {
+              id: `off_${hostel.id}_custodian`,
+              hostelId: hostel.id,
+              userId: hostel.verifiedOwnerId || 'usr_custodian',
+              userName: 'Official Hostel Warden / Custodian',
+              userRole: 'custodian' as const,
+              isVerified: true,
+              isAuthorised: true,
+              accessFeeUgx: 0,
+              contactPhone: '+256701333444',
+              whatsapp: '+256701333444',
+              status: 'active',
+              notes: 'Official Management Desk. Approach desk directly for physical room allocation.',
+              createdAt: new Date().toISOString(),
+              responseRatePct: 98
+            }
+          ])
+    : hostelOffers.filter(o => o.userRole === 'broker');
+
+  // Minimum duration for the live broker search screen before displaying matched results & price
+  const BROKER_SEARCH_MIN_DURATION_MS = 10000;
+  const searchTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const searchIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const clearSearchTimers = () => {
+    searchTimersRef.current.forEach(clearTimeout);
+    searchTimersRef.current = [];
+    if (searchIntervalRef.current) {
+      clearInterval(searchIntervalRef.current);
+      searchIntervalRef.current = null;
+    }
+  };
+
+  const runBrokerSearchSequence = () => {
+    clearSearchTimers();
+    setBrokerSearchState('searching');
+    setSearchStep(0);
+    setSearchProgress(4);
+
+    const startedAt = Date.now();
+    searchIntervalRef.current = setInterval(() => {
+      const elapsed = Date.now() - startedAt;
+      const pct = Math.min(100, Math.max(4, Math.round((elapsed / BROKER_SEARCH_MIN_DURATION_MS) * 100)));
+      setSearchProgress(pct);
+      if (pct >= 100 && searchIntervalRef.current) {
+        clearInterval(searchIntervalRef.current);
+        searchIntervalRef.current = null;
+      }
+    }, 80);
+
+    searchTimersRef.current = [
+      setTimeout(() => setSearchStep(1), 2500),
+      setTimeout(() => setSearchStep(2), 5200),
+      setTimeout(() => setSearchStep(3), 8000),
+      setTimeout(() => {
+        setSearchProgress(100);
+        setBrokerSearchState('matched');
+      }, BROKER_SEARCH_MIN_DURATION_MS),
+    ];
+  };
+
+  // Run the live searching-for-broker animation for EVERY hostel whenever the modal opens (unless already unlocked)
+  useEffect(() => {
+    if (!isOpen || !hostel) {
+      clearSearchTimers();
+      return;
+    }
+
+    setPaymentStep('form');
+    setErrorMsg('');
+    setBrokerNoticePending(null);
+
+    let alreadyUnlocked = unlockedHostels.includes(hostel.id);
+    if (!alreadyUnlocked) {
+      try {
+        const saved = localStorage.getItem('hostel_connect_unlocked');
+        if (saved) {
+          const parsed: string[] = JSON.parse(saved);
+          alreadyUnlocked = Array.isArray(parsed) && parsed.includes(hostel.id);
+        }
+      } catch (e) {
+        // ignore
+      }
+    }
+
+    if (alreadyUnlocked) {
+      clearSearchTimers();
+      setBrokerSearchState('matched');
+      setSearchStep(3);
+      return;
+    }
+
+    runBrokerSearchSequence();
+
+    return () => {
+      clearSearchTimers();
+    };
+  }, [isOpen, hostel?.id]);
+
+  if (!isOpen || !hostel) return null;
+
+  const triggerManualBrokerSearch = () => {
+    setMatchedBrokerIndex((prev) => (prev + 1) % verifiedBrokers.length);
+    runBrokerSearchSequence();
+  };
+
+  const handlePayConnectionFee = (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+
+    if (!momoPhone.trim() || momoPhone.replace(/\D/g, '').length < 9) {
+      setErrorMsg('Please enter a valid Ugandan phone number.');
+      return;
+    }
+
+    setIsPayingFee(true);
+    setPaymentStep('prompting');
+
+    // Simulate USSD MoMo deduction after 2.8s
+    setTimeout(() => {
+      const generatedRef = `MOMO-CONN-${Math.floor(100000 + Math.random() * 900000)}`;
+      setPaymentRef(generatedRef);
+
+      const nextUnlocked = unlockedHostels.includes(hostel.id)
+        ? unlockedHostels
+        : [...unlockedHostels, hostel.id];
+      setUnlockedHostels(nextUnlocked);
+      try {
+        localStorage.setItem('hostel_connect_unlocked', JSON.stringify(nextUnlocked));
+      } catch (err) {}
+
+      setIsPayingFee(false);
+      setPaymentStep('paid');
+    }, 2800);
+  };
+
+  const handleLogLead = async (offer: Offer, type: 'call' | 'whatsapp') => {
+    if (!currentUser) return;
+
+    try {
+      await fetch('/api/v1/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          studentId: currentUser.id,
+          studentName: currentUser.name,
+          studentPhone: currentUser.phone,
+          hostelId: hostel.id,
+          offerId: offer.id,
+          type
+        })
+      });
+    } catch (e) {
+      console.error('Lead log failed', e);
+    }
+  };
+
+  const handleInitiateAction = (offer: Offer, actionType: 'call' | 'whatsapp') => {
+    if (!isAuthenticated || !currentUser) {
+      onRequireAuth();
+      return;
+    }
+
+    if (offer.userRole === 'broker' && !acknowledgedOffers[offer.id]) {
+      setBrokerNoticePending(offer);
+      return;
+    }
+
+    handleLogLead(offer, actionType);
+
+    if (actionType === 'call') {
+      window.location.href = getPhoneDialerLink(offer.contactPhone);
+    } else {
+      const msg = offer.userRole === 'custodian'
+        ? `Hello ${offer.userName}, I saw your official listing for student rooms in ${hostel.area} near ${hostel.campus} on Hostel Connect Uganda. Is there an available room?`
+        : `Hello ${offer.userName}, I saw the student rooms in ${hostel.area} near ${hostel.campus} on Hostel Connect Uganda. Can you guide me for an in-person room inspection?`;
+      window.open(getWhatsAppDeepLink(offer.whatsapp, msg), '_blank');
+    }
+  };
+
+  const confirmBrokerNotice = () => {
+    if (brokerNoticePending) {
+      setAcknowledgedOffers(prev => ({ ...prev, [brokerNoticePending.id]: true }));
+      setBrokerNoticePending(null);
+    }
+  };
+
+  const activeScout = verifiedBrokers[matchedBrokerIndex];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-xs font-sans animate-in fade-in duration-200">
+      <div className="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col overflow-hidden">
+
+        {/* Header (Shields actual hostel name until unlocked) */}
+        <div className="relative p-4 sm:p-5 border-b border-blue-100 bg-[#e8effc]/50 text-center">
+          <button
+            onClick={onClose}
+            aria-label="Close modal"
+            className="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-[#0f3a98] hover:bg-[#0a2666] text-white flex items-center justify-center transition shadow-sm"
+          >
+            <FaIcon icon="fa-solid fa-xmark" className="text-xs text-white" />
+          </button>
+
+          <div className="min-w-0 flex flex-col items-center px-8">
+            <span className="text-xs text-slate-600 font-medium truncate">{hostel.campus}</span>
+            <h3 className="font-semibold text-[#0f3a98] text-base sm:text-lg mt-1 leading-snug text-center">
+              Verified Student Accommodation • {hostel.area}
+            </h3>
+            <p className="text-xs text-slate-500 font-normal mt-0.5 text-center max-w-md">
+              {hasCustodian
+                ? 'Direct connection to official hostel management desk. 100% money-back guarantee.'
+                : 'A verified campus broker will physically guide your inspection of the rooms and introduce you to the caretaker desk.'}
+            </p>
+          </div>
+        </div>
+
+        {/* Modal Content */}
+        <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
+          {brokerNoticePending && (
+            <div className="p-4 rounded-xl bg-[#ffbe00]/10 border-2 border-[#ffbe00] text-slate-800 space-y-3">
+              <div className="flex items-start gap-2.5">
+                <FaIcon icon="fa-solid fa-triangle-exclamation" className="text-[#0f3a98] text-lg shrink-0 mt-0.5" />
+                <div>
+                  <h4 className="font-semibold text-sm text-[#0f3a98]">Important Broker Notice</h4>
+                  <p className="text-xs text-slate-700 mt-1 leading-relaxed">
+                    This broker charges a viewing / inspection fee of{' '}
+                    <strong className="font-semibold text-[#0f3a98]">
+                      {brokerNoticePending.accessFeeUgx > 0
+                        ? formatUGX(brokerNoticePending.accessFeeUgx)
+                        : 'No fee'}
+                    </strong>
+                    . Hostel semester rent is set by the hostel owner.
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-1 font-medium">
+                    Hostel Connect never handles deposit or semester rent payments.
+                  </p>
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  onClick={() => setBrokerNoticePending(null)}
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={confirmBrokerNotice}
+                  className="px-4 py-1.5 rounded-lg bg-[#0f3a98] hover:bg-[#0a2666] text-white text-xs font-medium transition shadow-sm"
+                >
+                  I Understand & Continue
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 1: Live Broker / Connection Search Animation (Shown for EVERY hostel before displaying price) */}
+          {brokerSearchState === 'searching' ? (
+            <div className="py-2 px-1 text-center space-y-3.5 flex flex-col items-center justify-center font-sans">
+              {/* Ride-Hailing Style Campus Map Backdrop + Monochrome Blue Concentric Waves */}
+              <div className="relative w-full max-w-sm h-40 rounded-2xl border border-blue-200/80 bg-[#edf2fc] overflow-hidden flex items-center justify-center shadow-inner">
+                {/* Clean Vector Campus Street Map (Theme Blue & White only, no gradients) */}
+                <svg
+                  viewBox="0 0 360 160"
+                  preserveAspectRatio="xMidYMid slice"
+                  className="absolute inset-0 w-full h-full pointer-events-none"
+                  aria-hidden="true"
+                >
+                  {/* Soft campus map blocks */}
+                  <rect width="360" height="160" fill="#edf2fc" />
+                  <polygon points="18,16 96,12 106,58 24,64" fill="#e2ebfb" rx="4" />
+                  <polygon points="122,10 218,14 210,56 126,52" fill="#e2ebfb" rx="4" />
+                  <polygon points="240,12 342,18 334,68 232,58" fill="#e2ebfb" rx="4" />
+                  <polygon points="16,80 104,74 114,142 22,148" fill="#e2ebfb" rx="4" />
+                  <polygon points="246,84 344,88 338,146 236,140" fill="#e2ebfb" rx="4" />
+                  <polygon points="128,74 224,78 218,144 132,140" fill="#e6eefc" rx="4" />
+
+                  {/* Main & secondary white roads */}
+                  <path d="M-10 38 Q 95 28, 185 44 T 370 34" fill="none" stroke="#ffffff" strokeWidth="8" strokeLinecap="round" />
+                  <path d="M-10 108 Q 100 120, 190 98 T 370 112" fill="none" stroke="#ffffff" strokeWidth="7" strokeLinecap="round" />
+                  <path d="M68 -10 Q 82 72, 62 170" fill="none" stroke="#ffffff" strokeWidth="7" strokeLinecap="round" />
+                  <path d="M182 -10 Q 170 76, 194 170" fill="none" stroke="#ffffff" strokeWidth="8" strokeLinecap="round" />
+                  <path d="M292 -10 Q 278 82, 304 170" fill="none" stroke="#ffffff" strokeWidth="6" strokeLinecap="round" />
+
+                  {/* Fine neighborhood streets */}
+                  <path d="M12 68 L348 74" fill="none" stroke="#ffffff" strokeWidth="3.5" />
+                  <path d="M126 12 L134 148" fill="none" stroke="#ffffff" strokeWidth="3.5" />
+                  <path d="M236 8 L226 152" fill="none" stroke="#ffffff" strokeWidth="3.5" />
+                </svg>
+
+                {/* Area tag pill on map corner */}
+                <div className="absolute top-2 left-2.5 z-20 px-2 py-0.5 rounded-full bg-white/95 border border-blue-200/80 text-[10px] font-semibold text-[#0f3a98] flex items-center gap-1 shadow-2xs">
+                  <FaIcon icon="fa-solid fa-location-dot" className="text-[9px] text-[#0f3a98]" />
+                  <span>{hostel.area}</span>
+                </div>
+
+                {/* Nearby Moving Campus Broker Markers along Map Roads (Solid Theme Blue) */}
+                <div
+                  className={`absolute top-5 right-9 w-7 h-7 rounded-full bg-[#0f3a98] text-white border-2 border-white shadow-sm flex items-center justify-center z-20 transition-all duration-500 ${
+                    searchStep >= 0 ? 'opacity-100 scale-100' : 'opacity-60 scale-90'
+                  }`}
+                  style={{ animation: 'map-scout-drift 3.4s ease-in-out infinite' }}
+                >
+                  <FaIcon icon="fa-solid fa-person-walking" className="text-[11px] text-white" />
+                </div>
+
+                <div
+                  className={`absolute top-12 left-7 w-7 h-7 rounded-full bg-[#0f3a98] text-white border-2 border-white shadow-sm flex items-center justify-center z-20 transition-all duration-500 ${
+                    searchStep >= 1 ? 'opacity-100 scale-105' : 'opacity-70 scale-95'
+                  }`}
+                  style={{ animation: 'map-scout-drift 3.8s ease-in-out 0.6s infinite reverse' }}
+                >
+                  <FaIcon icon="fa-solid fa-person-walking" className="text-[11px] text-white" />
+                </div>
+
+                <div
+                  className={`absolute bottom-4 left-12 w-6 h-6 rounded-full bg-[#0f3a98] text-white border-2 border-white shadow-sm flex items-center justify-center z-20 transition-all duration-500 ${
+                    searchStep >= 2 ? 'opacity-100 scale-105' : 'opacity-65 scale-90'
+                  }`}
+                  style={{ animation: 'map-scout-drift 4.1s ease-in-out 0.3s infinite' }}
+                >
+                  <FaIcon icon="fa-solid fa-person-walking" className="text-[10px] text-white" />
+                </div>
+
+                <div
+                  className={`absolute bottom-5 right-10 w-7 h-7 rounded-full bg-[#0f3a98] text-white border-2 border-white shadow-sm flex items-center justify-center z-20 transition-all duration-500 ${
+                    searchStep >= 3 ? 'opacity-100 scale-110' : 'opacity-70 scale-95'
+                  }`}
+                  style={{ animation: 'map-scout-drift 3.2s ease-in-out 1s infinite reverse' }}
+                >
+                  <FaIcon icon="fa-solid fa-person-walking" className="text-[11px] text-white" />
+                </div>
+
+                {/* Concentric Solid-Blue Light Wave Circles centered on Map */}
+                <div className="relative w-32 h-32 flex items-center justify-center z-10">
+                  <span
+                    className="absolute inset-0 rounded-full bg-[#0f3a98]/15"
+                    style={{ animation: 'radar-ripple 2.4s ease-out infinite' }}
+                  />
+                  <span
+                    className="absolute inset-0 rounded-full bg-[#0f3a98]/12"
+                    style={{ animation: 'radar-ripple 2.4s ease-out 1.2s infinite' }}
+                  />
+
+                  <span
+                    className="absolute w-32 h-32 rounded-full bg-[#0f3a98]/[0.08]"
+                    style={{ animation: 'concentric-wave 2.4s ease-in-out 0s infinite' }}
+                  />
+                  <span
+                    className="absolute w-[104px] h-[104px] rounded-full bg-[#0f3a98]/[0.15]"
+                    style={{ animation: 'concentric-wave 2.4s ease-in-out 0.25s infinite' }}
+                  />
+                  <span
+                    className="absolute w-[80px] h-[80px] rounded-full bg-[#0f3a98]/[0.25]"
+                    style={{ animation: 'concentric-wave 2.4s ease-in-out 0.5s infinite' }}
+                  />
+                  <span
+                    className="absolute w-[56px] h-[56px] rounded-full bg-[#0f3a98]/[0.42]"
+                    style={{ animation: 'concentric-wave 2.4s ease-in-out 0.75s infinite' }}
+                  />
+
+                  {/* Crisp solid theme-blue center target */}
+                  <div className="relative w-10 h-10 rounded-full bg-[#0f3a98] text-white border-2 border-white flex items-center justify-center shadow-sm z-10">
+                    <FaIcon icon="fa-solid fa-magnifying-glass" className="text-xs text-white" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Status Headline & Smooth 10s Progress Bar */}
+              <div className="w-full max-w-sm space-y-2">
+                <div className="space-y-1">
+                  <h4 className="text-base font-semibold text-[#0f3a98]">
+                    Searching Most Suitable & Nearest Broker...
+                  </h4>
+                  <p className="text-xs text-slate-500 font-normal">
+                    Checking vetted scouts & live availability around {hostel.area}
+                  </p>
+                </div>
+
+                {/* Moving Progress Track (state-driven 0-100% over 10s) */}
+                <div className="space-y-1">
+                  <div className="w-full h-2.5 rounded-full bg-[#e8effc] overflow-hidden border border-blue-200/80 p-0.5">
+                    <div
+                      className="h-full rounded-full bg-[#0f3a98] transition-[width] duration-100 ease-linear"
+                      style={{
+                        width: `${searchProgress}%`,
+                        backgroundColor: '#0f3a98',
+                      }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#0f3a98]/80 px-0.5">
+                    <span>Scanning {hostel.campus}</span>
+                    <span>
+                      {searchProgress}% &bull; Step {Math.min(searchStep + 1, 4)} of 4
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Progressive Live Search Milestones */}
+              <div className="w-full max-w-sm bg-[#f8fafc] p-3 rounded-2xl border border-blue-200/80 text-left space-y-1.5 text-xs font-medium">
+                {[
+                  `Calibrating campus location: ${hostel.campus}`,
+                  `Searching nearest hostel brokers in ${hostel.area}...`,
+                  'Fetching verified room rates & fee pricing...',
+                  hasCustodian
+                    ? 'Direct official custodian found — no broker needed!'
+                    : 'Matching top-rated verified broker for you...',
+                ].map((label, idx) => {
+                  const isDone = searchStep > idx;
+                  const isActive = searchStep === idx;
+                  return (
+                    <div
+                      key={label}
+                      className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl transition-all duration-300 ${
+                        isActive
+                          ? 'bg-[#e8effc] text-[#0f3a98] shadow-2xs'
+                          : isDone
+                            ? 'text-[#0f3a98]'
+                            : 'text-slate-400'
+                      }`}
+                    >
+                      <FaIcon
+                        icon={
+                          isDone
+                            ? 'fa-solid fa-circle-check'
+                            : isActive
+                              ? 'fa-solid fa-spinner'
+                              : 'fa-regular fa-circle'
+                        }
+                        className={`text-xs shrink-0 ${
+                          isActive
+                            ? 'animate-spin text-[#ffbe00]'
+                            : isDone
+                              ? 'text-[#0f3a98]'
+                              : 'text-slate-300'
+                        }`}
+                      />
+                      <span>{label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : effectiveOffers.length === 0 ? (
+            /* STEP 2A: Matched Campus Scout Fallback (Non-Custodian Hostels without seeded broker offers) */
+            <div className="space-y-3.5 animate-in fade-in duration-300 font-sans">
+              {/* Broker Card */}
+              <div className="rounded-2xl border-2 border-[#0f3a98] bg-white overflow-hidden shadow-md">
+                {/* Centered Profile Header */}
+                <BrokerProfileHeader
+                  name={activeScout.name}
+                  subtitle={`${activeScout.title} • ${activeScout.campus}`}
+                  avatarUrl={activeScout.avatarUrl}
+                  residentType={activeScout.residentType}
+                  stats={[
+                    { value: `${activeScout.rating} ★`, label: 'Rating' },
+                    { value: `${activeScout.reviews}`, label: 'Inspections' },
+                    { value: activeScout.distance.replace(' away', ''), label: 'Distance' },
+                  ]}
+                />
+
+                {/* Card Body */}
+                <div className="p-4 space-y-3 bg-[#f8fafc]">
+                  {/* 2 Independent Horizontal Price Buttons */}
+                  <div className="flex flex-col gap-2.5">
+                    <PriceBarButton
+                      label="Semester Rent"
+                      subtitle="Paid directly at hostel desk"
+                      icon="fa-solid fa-bed"
+                    >
+                      {roomPriceLabel}
+                    </PriceBarButton>
+                    <PriceBarButton
+                      label="Broker Viewing Fee"
+                      subtitle="Physical room tour & escort"
+                      icon="fa-solid fa-person-walking"
+                    >
+                      <span>{formatUGX(activeScout.accessFeeUgx)}</span>
+                      <span className="px-2 py-0.5 rounded-md bg-[#ffbe00] text-[#0f3a98] text-[10px] font-semibold">Inspection</span>
+                    </PriceBarButton>
+                  </div>
+
+                  {/* Proximity & ETA Grid */}
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="bg-white p-2.5 rounded-xl border border-blue-100">
+                      <div className="text-[10px] text-slate-400 font-medium uppercase">Campus Distance</div>
+                      <div className="font-medium text-[#0f3a98] text-xs mt-0.5 flex items-center gap-1">
+                        <FaIcon icon="fa-solid fa-location-dot" className="text-[#ffbe00] text-xs" />
+                        <span>{activeScout.distance}</span>
+                      </div>
+                    </div>
+
+                    <div className="bg-white p-2.5 rounded-xl border border-blue-100">
+                      <div className="text-[10px] text-slate-400 font-medium uppercase">Estimated Arrival</div>
+                      <div className="font-medium text-[#0f3a98] text-xs mt-0.5 flex items-center gap-1">
+                        <FaIcon icon="fa-solid fa-person-walking" className="text-[#0f3a98] text-xs" />
+                        <span>{activeScout.eta}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Guarantee Notice */}
+                  <div className="text-xs text-slate-600 bg-white p-3 rounded-xl border border-blue-100 space-y-1">
+                    <div className="font-medium text-[#0f3a98] flex items-center gap-1.5 text-xs">
+                      <FaIcon icon="fa-solid fa-shield-halved" className="text-[#ffbe00]" />
+                      <span>Direct Key Access & Viewing Guarantee</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 font-normal leading-relaxed">
+                      This verified scout will guide your inspection of available rooms and introduce you directly to the hostel desk with transparent pricing.
+                    </p>
+                  </div>
+
+                  {/* Broker Inspection Payment / Scheduling Choice */}
+                  <BrokerInspectionCheckout
+                    hostelId={hostel.id}
+                    brokerId={activeScout.verifiedId}
+                    brokerName={activeScout.name}
+                    area={hostel.area}
+                    campus={hostel.campus}
+                    feeUgx={activeScout.accessFeeUgx}
+                  />
+
+                  <button
+                    onClick={triggerManualBrokerSearch}
+                    className="w-full text-center text-xs text-[#0f3a98] hover:text-[#0a2666] font-medium pt-1 flex items-center justify-center gap-1.5 transition"
+                  >
+                    <FaIcon icon="fa-solid fa-arrows-rotate" className="text-[10px] text-[#ffbe00]" />
+                    <span>Find another nearby broker</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* STEP 2B: Matched Custodian Listing OR Seeded Broker Offer */
+            <div className="space-y-3.5 animate-in fade-in duration-300 font-sans">
+              {effectiveOffers.map((offer) => {
+                const isCustodian = offer.userRole === 'custodian';
+
+                // Custodian Listing (NOT yet unlocked -> show price + Mobile Money unlock)
+                if (isCustodian && !isUnlocked) {
+                  return (
+                    <div
+                      key={offer.id}
+                      className="rounded-2xl border-2 border-[#0f3a98] bg-white overflow-hidden shadow-sm"
+                    >
+                      {/* Top Custodian Shield Banner */}
+                      <div className="bg-[#0f3a98] px-4 py-3 text-white flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-[#ffbe00] text-xs shrink-0">
+                            <FaIcon icon="fa-solid fa-lock" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-white flex items-center gap-1.5 flex-wrap">
+                              <span>Official Custodian / Owner</span>
+                              <span className="text-[10px] text-[#ffbe00] bg-white/10 px-1.5 py-0.5 rounded font-medium whitespace-nowrap">
+                                98% response
+                              </span>
+                            </div>
+                            <div className="text-[10px] text-blue-200 truncate">
+                              Direct desk • {hostel.area} (Self-Approach)
+                            </div>
+                          </div>
+                        </div>
+
+                        <span className="text-[10px] sm:text-[11px] font-semibold bg-[#ffbe00] text-[#0f3a98] px-2.5 py-1 rounded-full shrink-0 whitespace-nowrap">
+                          Protected
+                        </span>
+                      </div>
+
+                      {/* Price Breakdown + Locked Details */}
+                      <div className="p-4 space-y-3.5 bg-[#f8fafc]">
+                        {/* 2 Independent Horizontal Price Buttons on 2 Stacked Rows */}
+                        <div className="flex flex-col gap-2.5">
+                          <PriceBarButton
+                            label="Semester Rent"
+                            subtitle="Paid directly at hostel desk"
+                            icon="fa-solid fa-bed"
+                          >
+                            {roomPriceLabel}
+                          </PriceBarButton>
+                          <PriceBarButton
+                            label="Direct Unlock Fee"
+                            subtitle="One-time warden contact access"
+                            icon="fa-solid fa-lock-open"
+                          >
+                            <span>UGX {CONNECTION_FEE_UGX.toLocaleString()}</span>
+                            <span className="px-2 py-0.5 rounded-md bg-[#ffbe00] text-[#0f3a98] text-[10px] font-semibold">Once</span>
+                          </PriceBarButton>
+                        </div>
+
+                        <div className="flex flex-col items-center text-center sm:flex-row sm:items-center sm:justify-between sm:text-left gap-2.5 text-xs">
+                          <div>
+                            <div className="font-semibold text-[#0f3a98] text-sm">
+                              Official Hostel Custodian & Warden
+                            </div>
+                            <div className="text-[11px] text-slate-500 mt-0.5">
+                              Direct Phone & WhatsApp: <span className="font-mono text-slate-500 font-medium">+256 701 ••• ••• (Locked)</span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-center sm:justify-end gap-1.5 opacity-55 pointer-events-none shrink-0">
+                            <span className="px-2.5 py-1 rounded-lg bg-[#e8effc] text-[#0f3a98] text-xs font-medium flex items-center gap-1 border border-blue-200">
+                              <FaIcon icon="fa-solid fa-lock" className="text-[10px]" /> Call
+                            </span>
+                            <span className="px-2.5 py-1 rounded-lg bg-[#e8effc] text-[#0f3a98] text-xs font-medium flex items-center gap-1 border border-blue-200">
+                              <FaIcon icon="fa-solid fa-lock" className="text-[10px]" /> WhatsApp
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Payment Box */}
+                        <div className="p-4 rounded-xl bg-white border border-blue-200 space-y-3 shadow-xs">
+                          <div>
+                            <div className="text-xs font-medium text-slate-900">
+                              Pay <strong className="text-[#0f3a98] font-bold text-sm">UGX {CONNECTION_FEE_UGX.toLocaleString()}</strong> to unlock direct custodian phone, WhatsApp & exact hostel address.
+                            </div>
+                            <div className="text-[11px] text-slate-500 font-normal mt-0.5">
+                              Deducted securely via Mobile Money. 100% refunded if room is fully booked.
+                            </div>
+                          </div>
+
+                          {errorMsg && (
+                            <div className="text-xs text-[#0f3a98] bg-[#ffbe00]/20 px-2.5 py-1.5 rounded-lg font-medium flex items-center gap-1.5">
+                              <FaIcon icon="fa-solid fa-circle-exclamation" className="text-[#0f3a98]" />
+                              <span>{errorMsg}</span>
+                            </div>
+                          )}
+
+                          {paymentStep === 'prompting' ? (
+                            <div className="p-4 rounded-xl bg-[#0f3a98] text-white text-center space-y-2 animate-pulse">
+                              <FaIcon icon="fa-solid fa-spinner" className="animate-spin text-xl text-[#ffbe00]" />
+                              <div className="text-xs font-medium">Sending Mobile Money prompt to your phone...</div>
+                              <div className="text-[11px] text-blue-200">
+                                Please enter your PIN on +256 {momoPhone} to approve UGX {CONNECTION_FEE_UGX.toLocaleString()}.
+                              </div>
+                            </div>
+                          ) : (
+                            <form onSubmit={handlePayConnectionFee} className="space-y-2.5 pt-1">
+                              {/* Provider Toggle */}
+                              <MomoProviderToggle provider={momoProvider} onChange={setMomoProvider} />
+
+                              {/* Phone Input & Pay Button (2 stacked lines) */}
+                              <div className="flex flex-col gap-2">
+                                <div className="flex items-center rounded-lg border border-blue-200 focus-within:border-[#0f3a98] bg-white overflow-hidden">
+                                  <span className="pl-3 pr-2 py-2 text-xs text-slate-400 font-medium select-none shrink-0 border-r border-blue-100">
+                                    +256
+                                  </span>
+                                  <input
+                                    type="tel"
+                                    required
+                                    placeholder="770 000 000"
+                                    value={momoPhone}
+                                    onChange={(e) => setMomoPhone(e.target.value)}
+                                    className="w-full px-3 py-2 focus:outline-hidden text-xs text-slate-800 bg-transparent"
+                                  />
+                                </div>
+
+                                <button
+                                  type="submit"
+                                  disabled={isPayingFee}
+                                  className="w-full px-4 py-2 rounded-lg bg-[#0f3a98] hover:bg-[#0a2666] text-white text-xs font-medium flex items-center justify-center gap-1.5 shadow-sm transition"
+                                >
+                                  <FaIcon icon="fa-solid fa-lock-open" className="text-xs text-[#ffbe00]" />
+                                  <span>Pay UGX 5,000</span>
+                                </button>
+                              </div>
+                            </form>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+
+                // UNLOCKED Custodian Listing OR Seeded Broker Listing
+                return (
+                  <div
+                    key={offer.id}
+                    className="rounded-2xl border-2 border-[#0f3a98] bg-white overflow-hidden shadow-md transition"
+                  >
+                    {/* Centered Profile Hero Header */}
+                    <BrokerProfileHeader
+                      name={offer.userName}
+                      subtitle={isCustodian ? `Verified Management • ${hostel.area}` : `Verified Area Broker • ${hostel.area}`}
+                      avatarUrl={
+                        offer.avatarUrl !== undefined
+                          ? offer.avatarUrl || undefined
+                          : !isCustodian
+                            ? DEFAULT_BROKER_AVATARS[0]
+                            : undefined
+                      }
+                      isCustodian={isCustodian}
+                      residentType={offer.residentType}
+                      stats={[
+                        { value: `${offer.responseRatePct ?? 95}%`, label: 'Response' },
+                        { value: isCustodian ? 'Direct' : (offer.accessFeeUgx > 0 ? formatUGX(offer.accessFeeUgx) : 'Free'), label: isCustodian ? 'Approach' : 'Inspection Fee' },
+                        { value: hostel.area, label: 'Location' },
+                      ]}
+                    />
+
+                    {/* Card Body */}
+                    <div className="p-4 space-y-3 bg-[#f8fafc]">
+                      {/* 2 Independent Horizontal Price Buttons on 2 Stacked Rows */}
+                      <div className="flex flex-col gap-2.5">
+                        <PriceBarButton
+                          label="Semester Rent"
+                          subtitle="Paid directly at hostel desk"
+                          icon="fa-solid fa-bed"
+                        >
+                          {roomPriceLabel}
+                        </PriceBarButton>
+                        <PriceBarButton
+                          label={isCustodian ? 'Connection Status' : 'Broker Access Fee'}
+                          subtitle={isCustodian ? 'Direct custodian access unlocked' : 'Physical room tour & escort'}
+                          icon={isCustodian ? 'fa-solid fa-shield-halved' : 'fa-solid fa-person-walking'}
+                        >
+                          {isCustodian
+                            ? `Paid (UGX ${CONNECTION_FEE_UGX.toLocaleString()})`
+                            : (offer.accessFeeUgx > 0 ? formatUGX(offer.accessFeeUgx) : 'Free (No fee)')}
+                        </PriceBarButton>
+                      </div>
+
+                      {/* Revealed Hostel Name and Direct Self-Approach Directions once unlocked */}
+                      {isCustodian && isUnlocked && (
+                        <div className="space-y-1.5 p-3 rounded-xl bg-white border border-blue-100">
+                          <div className="text-xs text-[#0f3a98] font-medium flex items-center gap-1.5">
+                            <FaIcon icon="fa-solid fa-building" className="text-xs text-[#0f3a98]" />
+                            <span>Official Hostel Name: <strong>{hostel.name}</strong></span>
+                          </div>
+                          <div className="text-xs text-slate-700 flex items-center gap-1.5">
+                            <FaIcon icon="fa-solid fa-location-dot" className="text-xs text-[#ffbe00]" />
+                            <span>Direct Address: <strong>{hostel.landmark} ({hostel.area})</strong></span>
+                          </div>
+                          <div className="text-[11px] text-[#0f3a98] bg-[#ffbe00]/25 px-2.5 py-1 rounded-lg font-medium flex items-center gap-1.5 mt-1">
+                            <FaIcon icon="fa-solid fa-circle-check" className="text-[10px] text-[#0f3a98]" />
+                            <span>Direct approach: You can now walk directly to the hostel desk yourself or call/WhatsApp below.</span>
+                          </div>
+                        </div>
+                      )}
+
+                      {paymentRef && isCustodian && (
+                        <div className="text-[11px] text-[#0f3a98] font-medium px-1">
+                          Receipt Ref: <span className="font-mono">{paymentRef}</span>
+                        </div>
+                      )}
+
+                      {offer.notes && (
+                        <div className="bg-white p-3 rounded-xl border border-blue-100 flex items-start gap-2.5 text-xs text-slate-600">
+                          <FaIcon icon="fa-solid fa-quote-left" className="text-[#ffbe00] text-xs mt-0.5 shrink-0" />
+                          <p className="italic leading-relaxed">{offer.notes}</p>
+                        </div>
+                      )}
+
+                      {/* Custodian Direct Contacts OR Broker Inspection Checkout */}
+                      {isCustodian ? (
+                        <div className="pt-1 space-y-2.5">
+                          <div className="bg-white px-3 py-2 rounded-xl border border-blue-100 flex items-center justify-between gap-2 text-xs">
+                            <span className="text-slate-500 font-medium flex items-center gap-1.5">
+                              <FaIcon icon="fa-solid fa-phone-volume" className="text-[#ffbe00] text-xs" />
+                              <span>Direct Line</span>
+                            </span>
+                            <span className="text-[#0f3a98] font-mono font-semibold">
+                              {offer.contactPhone}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              onClick={() => handleInitiateAction(offer, 'call')}
+                              className="py-2.5 px-3 rounded-xl bg-[#0f3a98] hover:bg-[#0a2666] text-white text-xs font-medium flex items-center justify-center gap-1.5 transition shadow-sm"
+                            >
+                              <FaIcon icon="fa-solid fa-phone" className="text-xs text-[#ffbe00]" />
+                              <span>Call</span>
+                            </button>
+
+                            <button
+                              onClick={() => handleInitiateAction(offer, 'whatsapp')}
+                              className="py-2.5 px-3 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white text-xs font-medium flex items-center justify-center gap-1.5 transition shadow-sm whitespace-nowrap"
+                            >
+                              <FaIcon icon="fa-brands fa-whatsapp" className="text-sm text-white" />
+                              <span>WhatsApp</span>
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <BrokerInspectionCheckout
+                          hostelId={hostel.id}
+                          brokerId={offer.id}
+                          brokerName={offer.userName}
+                          area={hostel.area}
+                          campus={hostel.campus}
+                          feeUgx={offer.accessFeeUgx}
+                        />
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Footer info note */}
+        <div className="p-3 bg-[#0f3a98] border-t border-[#0a2666] text-center text-[11px] text-white font-medium">
+          <FaIcon icon="fa-solid fa-circle-info" className="text-xs mr-1 text-[#ffbe00]" />
+          Hostel Connect guarantees transparent booking. Semester rent is paid at the hostel desk.
+        </div>
+      </div>
+    </div>
+  );
+}
