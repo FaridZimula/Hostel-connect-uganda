@@ -11,7 +11,7 @@ import AuthModal from '@/components/AuthModal';
 import Footer from '@/components/Footer';
 import UniMarketCarousel from '@/components/UniMarketCarousel';
 import HeroCarousel from '@/components/HeroCarousel';
-import { Hostel, Offer } from '@/types';
+import { Hostel, Offer, RoomType } from '@/types';
 import { INITIAL_HOSTELS } from '@/lib/data-store';
 import { useAuth } from '@/lib/auth-context';
 import { expandHostelsToRoomCards, formatUGX, matchesIndividualRoomType, matchesRoomTypeFilter } from '@/lib/utils';
@@ -227,7 +227,7 @@ export default function HomePage() {
     const list: Array<{
       roomId: string;
       roomName: string;
-      roomType: string;
+      roomType: RoomType['type'];
       rentUgx: number;
       roomsAvailable: number;
       hostel: Hostel;
@@ -334,7 +334,7 @@ export default function HomePage() {
                   id: item.roomId,
                   hostelId: item.hostel.id,
                   name: item.roomName,
-                  type: item.roomType,
+                  type: item.roomType as RoomType['type'],
                   rentUgx: item.rentUgx,
                   roomsTotal: 10,
                   roomsAvailable: item.roomsAvailable,
