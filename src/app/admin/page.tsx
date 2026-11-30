@@ -7,7 +7,7 @@ import { Hostel } from '@/types';
 import FaIcon from '@/components/FaIcon';
 import BoundedSelect from '@/components/BoundedSelect';
 
-type AdminTab = 'kpis' | 'hostels' | 'users' | 'payments' | 'flyers' | 'messages' | 'merge' | 'reports';
+type AdminTab = 'kpis' | 'hostels' | 'unverified' | 'users' | 'payments' | 'flyers' | 'messages' | 'merge' | 'reports';
 
 interface AdminUserRow {
   id: string;
@@ -108,9 +108,10 @@ export default function AdminPanelPage() {
   const [adminActionMsg, setAdminActionMsg] = useState('');
   const [moderatingId, setModeratingId] = useState<string | null>(null);
 
-  // User role filter, hostel category & campus filter
+  // User role filter, hostel category, unverified filter & campus filter
   const [userRoleFilter, setUserRoleFilter] = useState<'broker' | 'custodian' | 'student' | 'all'>('broker');
-  const [hostelCategoryFilter, setHostelCategoryFilter] = useState<'all' | 'featured' | 'just_for_you' | 'custodians'>('all');
+  const [hostelCategoryFilter, setHostelCategoryFilter] = useState<'all' | 'featured' | 'just_for_you' | 'custodians' | 'pending'>('all');
+  const [unverifiedFilter, setUnverifiedFilter] = useState<'all' | 'pending' | 'unclaimed' | 'rejected'>('all');
   const [campusFilter, setCampusFilter] = useState<string>('all');
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'success' | 'failed' | 'pending'>('all');
 
@@ -553,7 +554,12 @@ export default function AdminPanelPage() {
 
   const filteredUsers = users.filter(u => userRoleFilter === 'all' || u.role === userRoleFilter);
   const filteredPayments = payments.filter(p => paymentFilter === 'all' || p.status === paymentFilter);
-  const pendingCount = hostels.filter(h => (h.approvalStatus || 'approved') === 'pending').length;
+  const pendingHostels = hostels.filter(h => (h.approvalStatus || 'approved') === 'pending');
+  const rejectedHostels = hostels.filter(h => (h.approvalStatus || 'approved') === 'rejected');
+  const unclaimedHostels = hostels.filter(h => h.status === 'unclaimed');
+  const unverifiedHostels = hostels.filter(h => (h.approvalStatus || 'approved') !== 'approved' || h.status === 'unclaimed');
+  const pendingCount = pendingHostels.length;
+  const unverifiedCount = unverifiedHostels.length;
   const unreadMsgCount = contactMessages.filter(m => m.status === 'new').length;
 
   const campuses = Array.from(new Set(hostels.map(h => h.campus).filter(Boolean))).sort();
@@ -595,7 +601,6 @@ export default function AdminPanelPage() {
           label: 'Hostels & Brokers',
           icon: 'fa-solid fa-hotel',
           count: hostels.length,
-          badge: pendingCount,
           subItems: [
             {
               key: 'cat_all',
@@ -605,6 +610,17 @@ export default function AdminPanelPage() {
               onClick: () => {
                 setActiveTab('hostels');
                 setHostelCategoryFilter('all');
+                setCampusFilter('all');
+              },
+            },
+            {
+              key: 'cat_pending',
+              label: 'Pending / Unverified',
+              count: unverifiedCount,
+              isActive: activeTab === 'hostels' && hostelCategoryFilter === 'pending',
+              onClick: () => {
+                setActiveTab('hostels');
+                setHostelCategoryFilter('pending');
                 setCampusFilter('all');
               },
             },
@@ -656,10 +672,28 @@ export default function AdminPanelPage() {
                       setHostelCategoryFilter('custodians');
                     },
                   },
+                  {
+                    key: `${c}_unverified`,
+                    label: 'Pending/Unverified',
+                    count: campusList.filter(h => (h.approvalStatus || 'approved') !== 'approved' || h.status === 'unclaimed').length,
+                    isActive: isCampusSelected && hostelCategoryFilter === 'pending',
+                    onClick: () => {
+                      setActiveTab('hostels');
+                      setCampusFilter(c);
+                      setHostelCategoryFilter('pending');
+                    },
+                  },
                 ],
               };
             }),
           ],
+        },
+        {
+          id: 'unverified',
+          label: 'Unverified Hostels',
+          icon: 'fa-solid fa-clock-rotate-left',
+          count: unverifiedCount,
+          badge: pendingCount > 0 ? pendingCount : undefined,
         },
         { id: 'merge', label: 'Merge Duplicates', icon: 'fa-solid fa-code-merge' },
       ],
@@ -1010,6 +1044,9 @@ export default function AdminPanelPage() {
             }
             if (hostelCategoryFilter === 'just_for_you') return h.status !== 'claimed';
             if (hostelCategoryFilter === 'custodians') return h.status === 'claimed';
+            if (hostelCategoryFilter === 'pending') {
+              return (h.approvalStatus || 'approved') !== 'approved' || h.status === 'unclaimed';
+            }
             return true;
           });
           const groupedByCampus = visibleHostels.reduce<Record<string, Hostel[]>>((acc, h) => {
@@ -1184,6 +1221,216 @@ export default function AdminPanelPage() {
                   </div>
                 </section>
               ))}
+            </div>
+          );
+        })()}
+
+        {/* TAB: UNVERIFIED HOSTELS & PENDING APPROVALS */}
+        {activeTab === 'unverified' && (() => {
+          const displayedUnverified = hostels.filter(h => {
+            const isPending = (h.approvalStatus || 'approved') === 'pending';
+            const isRejected = (h.approvalStatus || 'approved') === 'rejected';
+            const isUnclaimed = h.status === 'unclaimed';
+            if (unverifiedFilter === 'pending') return isPending;
+            if (unverifiedFilter === 'unclaimed') return isUnclaimed;
+            if (unverifiedFilter === 'rejected') return isRejected;
+            return isPending || isRejected || isUnclaimed;
+          });
+
+          return (
+            <div className="space-y-5">
+              {/* Filter Pills Header */}
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { id: 'all', label: `All Unverified (${unverifiedCount})` },
+                    { id: 'pending', label: `Pending Approval (${pendingCount})`, alert: pendingCount > 0 },
+                    { id: 'unclaimed', label: `Unclaimed Listings (${unclaimedHostels.length})` },
+                    { id: 'rejected', label: `Rejected (${rejectedHostels.length})` },
+                  ].map(f => (
+                    <button
+                      key={f.id}
+                      onClick={() => setUnverifiedFilter(f.id as any)}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 ${
+                        unverifiedFilter === f.id
+                          ? 'bg-[#0f3a98] text-white shadow-xs'
+                          : 'bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span>{f.label}</span>
+                      {f.alert && (
+                        <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+                <div className="text-xs text-slate-500 font-medium">
+                  {displayedUnverified.length} {displayedUnverified.length === 1 ? 'hostel' : 'hostels'} in view
+                </div>
+              </div>
+
+              {displayedUnverified.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3">
+                  <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto text-xl">
+                    <FaIcon icon="fa-solid fa-circle-check" />
+                  </div>
+                  <h3 className="text-sm font-bold text-slate-800">All Hostels Verified & Approved</h3>
+                  <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                    There are no unverified or pending hostels matching this filter. New broker-submitted hostels will appear here automatically for admin approval.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {displayedUnverified.map(h => {
+                    const approval = h.approvalStatus || 'approved';
+                    const isPending = approval === 'pending';
+                    const isRejected = approval === 'rejected';
+                    const hostelOffers = offers.filter(o => o.hostelId === h.id);
+                    const coverImg =
+                      h.photos?.find(p => p.isCover && p.mediaType !== 'video')?.url ||
+                      h.photos?.find(p => p.mediaType !== 'video')?.url;
+                    const minRent =
+                      h.rooms && h.rooms.length > 0
+                        ? Math.min(...h.rooms.map(r => r.rentUgx))
+                        : null;
+
+                    return (
+                      <div
+                        key={h.id}
+                        className={`bg-white rounded-2xl border p-4 sm:p-5 shadow-sm transition ${
+                          isPending
+                            ? 'border-amber-300 ring-1 ring-amber-200'
+                            : isRejected
+                              ? 'border-rose-200'
+                              : 'border-slate-200'
+                        }`}
+                      >
+                        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                          <div className="flex flex-col sm:flex-row gap-4 flex-1 min-w-0">
+                            {coverImg ? (
+                              <img
+                                src={coverImg}
+                                alt={h.name}
+                                className="w-full sm:w-32 h-40 sm:h-28 rounded-xl object-cover border border-slate-200 shrink-0"
+                              />
+                            ) : (
+                              <div className="w-full sm:w-32 h-28 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400 shrink-0">
+                                <FaIcon icon="fa-solid fa-hotel" className="text-2xl" />
+                              </div>
+                            )}
+
+                            <div className="space-y-1.5 flex-1 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="text-base font-bold text-slate-900">{h.name}</h3>
+                                {isPending ? (
+                                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300 flex items-center gap-1">
+                                    <FaIcon icon="fa-solid fa-clock" className="text-[10px]" />
+                                    <span>Pending Verification</span>
+                                  </span>
+                                ) : isRejected ? (
+                                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                                    Rejected
+                                  </span>
+                                ) : (
+                                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
+                                    Approved
+                                  </span>
+                                )}
+
+                                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 capitalize">
+                                  {h.status === 'claimed' ? 'Verified Custodian Attached' : 'Unclaimed Listing'}
+                                </span>
+
+                                {minRent !== null && (
+                                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#e8effc] text-[#0f3a98]">
+                                    From UGX {minRent.toLocaleString()}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="text-xs text-slate-600 font-medium">
+                                <span className="text-[#0f3a98]">{h.campus}</span> • {h.area} • {h.address}
+                              </div>
+
+                              <p className="text-xs text-slate-500 line-clamp-2">{h.description}</p>
+
+                              {h.scoutUserId && (
+                                <div className="text-[11px] text-amber-800 bg-amber-50/80 px-2.5 py-1 rounded-lg border border-amber-200/60 inline-flex items-center gap-1.5 mt-1">
+                                  <FaIcon icon="fa-solid fa-person-walking" className="text-xs text-amber-600" />
+                                  <span>Submitted by Broker / Scout (ID: {h.scoutUserId})</span>
+                                </div>
+                              )}
+
+                              {/* Attached Brokers / Offers */}
+                              <div className="pt-2">
+                                <div className="text-[11px] font-semibold text-slate-700 mb-1.5">
+                                  Attached Brokers / Custodians ({hostelOffers.length}):
+                                </div>
+                                {hostelOffers.length === 0 ? (
+                                  <span className="text-xs text-slate-400 italic">No brokers attached yet.</span>
+                                ) : (
+                                  <div className="flex flex-wrap gap-2">
+                                    {hostelOffers.map(o => (
+                                      <div
+                                        key={o.id}
+                                        className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#e8effc] border border-blue-200 text-xs text-[#0f3a98]"
+                                      >
+                                        <span className="font-semibold">{o.userName}</span>
+                                        <span className="text-[11px] uppercase opacity-75">({o.userRole})</span>
+                                        <span className="font-bold text-emerald-700">
+                                          UGX {o.accessFeeUgx.toLocaleString()}
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Action Buttons for Unverified Hostels */}
+                          <div className="flex flex-wrap lg:flex-col gap-2 shrink-0">
+                            {approval !== 'approved' && (
+                              <button
+                                disabled={moderatingId === h.id}
+                                onClick={() => handleModerateHostel(h.id, { approvalStatus: 'approved' }, `${h.name} verified and approved!`)}
+                                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-xs"
+                              >
+                                <FaIcon icon="fa-solid fa-circle-check" />
+                                <span>Approve Listing</span>
+                              </button>
+                            )}
+                            {approval !== 'rejected' && (
+                              <button
+                                disabled={moderatingId === h.id}
+                                onClick={() => handleModerateHostel(h.id, { approvalStatus: 'rejected' }, `${h.name} rejected.`)}
+                                className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold flex items-center justify-center gap-1.5"
+                              >
+                                <FaIcon icon="fa-solid fa-xmark" />
+                                <span>Reject Listing</span>
+                              </button>
+                            )}
+                            <button
+                              onClick={() => openEditHostel(h)}
+                              className="px-3 py-1.5 rounded-xl border border-slate-300 hover:border-[#0f3a98] text-slate-700 hover:text-[#0f3a98] text-xs font-semibold flex items-center justify-center gap-1.5"
+                            >
+                              <FaIcon icon="fa-solid fa-pen" className="text-[11px]" />
+                              <span>Edit Info</span>
+                            </button>
+                            <button
+                              onClick={() => openAttachBroker(h)}
+                              className="px-3 py-1.5 rounded-xl bg-[#0f3a98] hover:bg-[#0a2666] text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                            >
+                              <FaIcon icon="fa-solid fa-user-plus" className="text-[11px] text-[#ffbe00]" />
+                              <span>Attach Broker</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           );
         })()}

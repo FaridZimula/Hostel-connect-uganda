@@ -307,6 +307,7 @@ export const INITIAL_HOSTELS: Hostel[] = [
     campus: 'MUBS',
     distanceCampusApprox: '3 min walk to MUBS Small Gate',
     status: 'unclaimed',
+    approvalStatus: 'pending',
     scoutUserId: 'usr_broker_brian',
     ratingAvg: 4.6,
     ratingCount: 16,
