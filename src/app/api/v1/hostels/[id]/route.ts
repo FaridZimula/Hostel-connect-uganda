@@ -91,6 +91,15 @@ export async function PUT(
   } = body;
 
   const db = getDatabase();
+  if (userId && userRole !== 'admin') {
+    const actor = db.users.find(u => u.id === userId);
+    if (actor?.status === 'suspended') {
+      return NextResponse.json(
+        { success: false, error: 'Your account is temporarily suspended and cannot modify listings.' },
+        { status: 403 }
+      );
+    }
+  }
   const hostel = db.hostels.find(h => h.id === id);
   if (!hostel) {
     return NextResponse.json({ success: false, error: 'Hostel not found' }, { status: 404 });

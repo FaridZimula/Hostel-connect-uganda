@@ -36,6 +36,13 @@ export async function POST(request: Request) {
     });
 
     if (dbUser) {
+      if (dbUser.status === 'suspended') {
+        return NextResponse.json(
+          { success: false, error: 'Your account has been temporarily suspended by an administrator. Please contact support.' },
+          { status: 403 }
+        );
+      }
+
       if (password && dbUser.passwordHash) {
         const valid = await bcrypt.compare(password, dbUser.passwordHash);
         // Allow default seeded demo login if password not set or matching

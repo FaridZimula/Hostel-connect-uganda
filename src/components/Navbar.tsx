@@ -45,6 +45,22 @@ export default function Navbar({ onOpenAuth, shortlistCount = 0, onOpenCompare }
         {/* User Account / Login & Register Action */}
         <div className="flex items-center gap-3">
           <Link
+            href="/contact"
+            className="hidden lg:inline-flex px-3 py-1.5 rounded-lg border border-slate-200 hover:border-[#0f3a98] text-slate-700 hover:text-[#0f3a98] text-xs sm:text-sm font-medium transition items-center gap-1.5"
+          >
+            <FaIcon icon="fa-solid fa-headset" className="text-xs text-[#0f3a98]" />
+            <span>Contact Us</span>
+          </Link>
+          <Link
+            href="/contact"
+            onClick={() => setMobileMenuOpen(false)}
+            className="w-full py-2.5 px-4 rounded-xl border border-slate-200 bg-white hover:bg-[#e8effc] text-[#0f3a98] text-sm font-semibold transition flex items-center justify-center gap-2"
+          >
+            <FaIcon icon="fa-solid fa-headset" className="text-xs text-[#0f3a98]" />
+            <span>Contact Us</span>
+          </Link>
+
+          <Link
             href="/download"
             className="hidden lg:inline-flex px-3.5 py-1.5 rounded-lg bg-[#ffbe00] hover:bg-[#e5aa00] text-[#0f3a98] text-xs sm:text-sm font-medium shadow-sm transition items-center gap-1.5"
           >
@@ -225,6 +241,16 @@ export default function Navbar({ onOpenAuth, shortlistCount = 0, onOpenCompare }
                   <span>{currentUser.role === 'custodian' ? 'Open Custodian Portal' : 'Open Broker Portal'}</span>
                 </Link>
               )}
+              {currentUser.role === 'admin' && (
+                <Link
+                  href="/admin"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#0f3a98] hover:bg-[#0a2666] text-white text-sm font-medium shadow-sm transition flex items-center justify-center gap-2"
+                >
+                  <FaIcon icon="fa-solid fa-shield-halved" className="text-xs text-[#ffbe00]" />
+                  <span>Open Admin Panel</span>
+                </Link>
+              )}
             </div>
           ) : (
             <div className="flex flex-col gap-2">
@@ -250,6 +276,15 @@ export default function Navbar({ onOpenAuth, shortlistCount = 0, onOpenCompare }
               </button>
             </div>
           )}
+
+          <Link
+            href="/contact"
+            onClick={() => setMobileMenuOpen(false)}
+            className="w-full py-2.5 px-4 rounded-xl border border-slate-200 bg-white hover:bg-[#e8effc] text-[#0f3a98] text-sm font-semibold transition flex items-center justify-center gap-2"
+          >
+            <FaIcon icon="fa-solid fa-headset" className="text-xs text-[#0f3a98]" />
+            <span>Contact Us</span>
+          </Link>
 
           <Link
             href="/download"

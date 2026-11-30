@@ -12,6 +12,7 @@ model User {
   phone        String   @unique
   name         String
   email        String?  @unique
+  googleId     String?  @unique
   passwordHash String?
   role         String   @default("student") // student | broker | custodian | admin
   adminRole    String?  // superadmin | verifier | moderator | finance
@@ -226,5 +227,35 @@ model AuditLog {
   before    Json?
   after     Json?
   timestamp DateTime @default(now())
+}
+
+model UniMarketFlyer {
+  id            String   @id
+  businessName  String
+  category      String
+  headline      String
+  tagline       String
+  campusTarget  String
+  discountBadge String?
+  imageUrl      String
+  contactType   String   @default("whatsapp") // whatsapp | call | link
+  contactValue  String
+  contactLabel  String   @default("Contact Business")
+  isActive      Boolean  @default(true)
+  order         Int      @default(1)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model ContactMessage {
+  id        String   @id
+  name      String
+  email     String?
+  phone     String?
+  subject   String
+  message   String
+  userId    String?
+  status    String   @default("new") // new | read | resolved
+  createdAt DateTime @default(now())
 }
 

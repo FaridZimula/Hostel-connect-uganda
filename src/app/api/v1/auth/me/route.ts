@@ -22,7 +22,7 @@ export async function GET() {
     }
 
     const dbUser = await prisma.user.findUnique({ where: { id: userId } });
-    if (!dbUser) {
+    if (!dbUser || dbUser.status === 'suspended') {
       return NextResponse.json({ success: false, user: null });
     }
 

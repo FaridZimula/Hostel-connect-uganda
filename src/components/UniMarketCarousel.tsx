@@ -134,19 +134,47 @@ export default function UniMarketCarousel() {
   const [flyers, setFlyers] = useState<BusinessFlyer[]>(DEFAULT_FLYERS);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Load any user-created flyers from localStorage
+  // Load live Uni Market flyers from PostgreSQL API (with localStorage/default fallback)
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('uni_market_flyers');
-      if (saved) {
-        const parsed: BusinessFlyer[] = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setFlyers([...parsed, ...DEFAULT_FLYERS]);
+    let mounted = true;
+    fetch('/api/v1/admin/flyers')
+      .then(res => res.json())
+      .then(data => {
+        if (!mounted) return;
+        if (data?.success && Array.isArray(data.flyers) && data.flyers.length > 0) {
+          const apiFlyers: BusinessFlyer[] = data.flyers.map((f: any) => ({
+            id: f.id,
+            businessName: f.businessName,
+            category: f.category,
+            headline: f.headline,
+            tagline: f.tagline,
+            campusTarget: f.campusTarget,
+            discountBadge: f.discountBadge || undefined,
+            imageUrl: f.imageUrl,
+            contactAction: {
+              type: (f.contactType || 'whatsapp') as 'whatsapp' | 'call' | 'link',
+              value: f.contactValue,
+              label: f.contactLabel || 'Contact Business',
+            },
+          }));
+          setFlyers(apiFlyers);
+          setCurrentIndex(0);
         }
-      }
-    } catch (e) {
-      // fallback to defaults
-    }
+      })
+      .catch(() => {
+        try {
+          const saved = localStorage.getItem('uni_market_flyers');
+          if (saved) {
+            const parsed: BusinessFlyer[] = JSON.parse(saved);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setFlyers([...parsed, ...DEFAULT_FLYERS]);
+            }
+          }
+        } catch {}
+      });
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   // Slow automated animation (6 seconds per slide)

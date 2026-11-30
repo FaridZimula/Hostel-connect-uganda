@@ -78,6 +78,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setCurrentUser(override ? { ...parsed, ...override } : parsed);
       } catch (e) {}
     }
+
+    // Hydrate real session (e.g. after Google OAuth callback) from /api/v1/auth/me
+    fetch('/api/v1/auth/me')
+      .then(r => r.json())
+      .then(data => {
+        if (data?.success && data.user) {
+          saveUser(data.user);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const saveUser = (user: User | null) => {
@@ -196,20 +206,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const loginWithGoogle = async (): Promise<{ success: boolean; error?: string }> => {
-    // Instant Google OAuth simulation
-    const googleUser: User = {
-      id: `usr_google_${Date.now()}`,
-      name: 'Google Student Account',
-      email: 'student@gmail.com',
-      phone: '+256770123456',
-      role: 'student',
-      status: 'active',
-      isVerified: true,
-      university: 'Makerere University',
-      createdAt: new Date().toISOString()
-    };
-    saveUser(googleUser);
-    return { success: true };
+    try {
+      const checkRes = await fetch('/api/v1/auth/google?check=1');
+      const checkData = await checkRes.json();
+      if (!checkRes.ok || !checkData.configured) {
+        return {
+          success: false,
+          error:
+            checkData.error ||
+            'Google OAuth is not configured yet. Add GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET in .env.',
+        };
+      }
+      window.location.href = '/api/v1/auth/google';
+      return { success: true };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Unable to start Google Sign-In right now.',
+      };
+    }
   };
 
   const registerUser = async (data: {

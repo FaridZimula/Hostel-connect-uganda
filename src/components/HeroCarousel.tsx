@@ -89,13 +89,6 @@ export default function HeroCarousel() {
                 alt={slide.title}
                 className="w-full h-full object-cover"
               />
-
-              {/* Bottom overlay for slide counter */}
-              <div className="absolute inset-x-0 bottom-0 p-3 sm:p-4 flex items-center justify-between z-20 pointer-events-none">
-                <div className="px-2.5 py-0.5 sm:py-1 rounded-full bg-black/60 backdrop-blur-xs text-white text-[9px] sm:text-xs font-medium tracking-wide border border-white/10 shadow-xs">
-                  Slide {index + 1} of {slides.length}
-                </div>
-              </div>
             </div>
           );
         })}

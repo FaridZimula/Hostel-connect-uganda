@@ -149,6 +149,17 @@ export async function POST(request: Request) {
 
     const db = getDatabase();
 
+    // Block suspended brokers/custodians from uploading hostels
+    if (sellerId) {
+      const sellerUser = db.users.find(u => u.id === sellerId);
+      if (sellerUser?.status === 'suspended') {
+        return NextResponse.json(
+          { success: false, error: 'Your account is temporarily suspended and cannot upload hostels.' },
+          { status: 403 }
+        );
+      }
+    }
+
     // Check duplicate unless forceCreate is true with a bypass reason
     if (!forceCreate) {
       const dupCheck = checkForDuplicates(
