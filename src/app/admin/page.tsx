@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react';
 import Navbar from '@/components/Navbar';
-import Footer from '@/components/Footer';
 import { useAuth } from '@/lib/auth-context';
 import { Hostel } from '@/types';
 import FaIcon from '@/components/FaIcon';
@@ -18,6 +17,7 @@ interface AdminUserRow {
   role: string;
   status: string;
   isVerified: boolean;
+  avatarUrl?: string;
   university?: string;
   course?: string;
   idNumber?: string;
@@ -86,6 +86,7 @@ interface ContactMsgRow {
 export default function AdminPanelPage() {
   const { currentUser, switchRole } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>('kpis');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Core data states
   const [hostels, setHostels] = useState<Hostel[]>([]);
@@ -107,8 +108,10 @@ export default function AdminPanelPage() {
   const [adminActionMsg, setAdminActionMsg] = useState('');
   const [moderatingId, setModeratingId] = useState<string | null>(null);
 
-  // User role filter
+  // User role filter, hostel category & campus filter
   const [userRoleFilter, setUserRoleFilter] = useState<'broker' | 'custodian' | 'student' | 'all'>('broker');
+  const [hostelCategoryFilter, setHostelCategoryFilter] = useState<'all' | 'featured' | 'just_for_you' | 'custodians'>('all');
+  const [campusFilter, setCampusFilter] = useState<string>('all');
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'success' | 'failed' | 'pending'>('all');
 
   // Attach broker modal state
@@ -129,6 +132,26 @@ export default function AdminPanelPage() {
     genderPolicy: 'mixed',
     approvalStatus: 'approved',
   });
+  const [editRooms, setEditRooms] = useState<
+    Array<{
+      id?: string;
+      name: string;
+      type: string;
+      rentUgx: number;
+      roomsTotal: number;
+      roomsAvailable: number;
+    }>
+  >([]);
+  const [editPhotos, setEditPhotos] = useState<
+    Array<{
+      id?: string;
+      url: string;
+      caption?: string;
+      isCover: boolean;
+      mediaType?: 'image' | 'video';
+    }>
+  >([]);
+  const [newPhotoUrl, setNewPhotoUrl] = useState('');
   const [editHostelSaving, setEditHostelSaving] = useState(false);
 
   // Flyer form modal state
@@ -254,6 +277,26 @@ export default function AdminPanelPage() {
       genderPolicy: h.genderPolicy,
       approvalStatus: h.approvalStatus || 'approved',
     });
+    setEditRooms(
+      (h.rooms || []).map(r => ({
+        id: r.id,
+        name: r.name,
+        type: r.type,
+        rentUgx: r.rentUgx,
+        roomsTotal: r.roomsTotal,
+        roomsAvailable: r.roomsAvailable,
+      }))
+    );
+    setEditPhotos(
+      (h.photos || []).map(p => ({
+        id: p.id,
+        url: p.url,
+        caption: p.caption || '',
+        isCover: p.isCover,
+        mediaType: p.mediaType || 'image',
+      }))
+    );
+    setNewPhotoUrl('');
   };
 
   const handleSaveHostelEdit = async (e: React.FormEvent) => {
@@ -268,13 +311,15 @@ export default function AdminPanelPage() {
           userId: currentUser?.id || 'usr_admin_1',
           userRole: 'admin',
           ...editHostelForm,
+          rooms: editRooms,
+          photos: editPhotos,
         }),
       });
       const data = await res.json();
       if (data.success) {
         setHostels(prev => prev.map(h => (h.id === editingHostel.id ? data.hostel : h)));
         setEditingHostel(null);
-        flashMsg(`Updated details for ${data.hostel.name}.`);
+        flashMsg(`Updated details, rooms, and photos for ${data.hostel.name}.`);
       } else {
         alert(data.error || 'Failed to update hostel');
       }
@@ -282,6 +327,24 @@ export default function AdminPanelPage() {
       alert(err.message);
     } finally {
       setEditHostelSaving(false);
+    }
+  };
+
+  const handleEditOfferFee = async (offer: AdminOfferRow) => {
+    const input = prompt(`Enter new inspection fee (UGX) for ${offer.userName}:`, String(offer.accessFeeUgx));
+    if (input === null) return;
+    const parsed = Math.max(0, parseInt(input, 10) || 0);
+    const res = await fetch('/api/v1/admin/offers', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ offerId: offer.id, accessFeeUgx: parsed }),
+    });
+    const data = await res.json();
+    if (data.success) {
+      setOffers(prev => prev.map(o => (o.id === offer.id ? { ...o, accessFeeUgx: parsed } : o)));
+      flashMsg(`Updated ${offer.userName}'s inspection fee to UGX ${parsed.toLocaleString()}.`);
+    } else {
+      alert(data.error || 'Failed to update fee');
     }
   };
 
@@ -491,68 +554,413 @@ export default function AdminPanelPage() {
   const filteredUsers = users.filter(u => userRoleFilter === 'all' || u.role === userRoleFilter);
   const filteredPayments = payments.filter(p => paymentFilter === 'all' || p.status === paymentFilter);
   const pendingCount = hostels.filter(h => (h.approvalStatus || 'approved') === 'pending').length;
+  const unreadMsgCount = contactMessages.filter(m => m.status === 'new').length;
+
+  const campuses = Array.from(new Set(hostels.map(h => h.campus).filter(Boolean))).sort();
+
+  const sidebarSections: Array<{
+    group: string;
+    items: Array<{
+      id: AdminTab;
+      label: string;
+      icon: string;
+      count?: number;
+      badge?: number;
+      subItems?: Array<{
+        key: string;
+        label: string;
+        count?: number;
+        isActive: boolean;
+        keepDrawerOpen?: boolean;
+        onClick: () => void;
+        children?: Array<{
+          key: string;
+          label: string;
+          count?: number;
+          isActive: boolean;
+          onClick: () => void;
+        }>;
+      }>;
+    }>;
+  }> = [
+    {
+      group: 'Core',
+      items: [{ id: 'kpis', label: 'Overview', icon: 'fa-solid fa-chart-line' }],
+    },
+    {
+      group: 'Listings & Brokers',
+      items: [
+        {
+          id: 'hostels',
+          label: 'Hostels & Brokers',
+          icon: 'fa-solid fa-hotel',
+          count: hostels.length,
+          badge: pendingCount,
+          subItems: [
+            {
+              key: 'cat_all',
+              label: 'All Hostels',
+              count: hostels.length,
+              isActive: activeTab === 'hostels' && hostelCategoryFilter === 'all' && campusFilter === 'all',
+              onClick: () => {
+                setActiveTab('hostels');
+                setHostelCategoryFilter('all');
+                setCampusFilter('all');
+              },
+            },
+            ...campuses.map(c => {
+              const campusList = hostels.filter(h => h.campus === c);
+              const isCampusSelected = activeTab === 'hostels' && campusFilter === c;
+              return {
+                key: `campus_${c}`,
+                label: c,
+                count: campusList.length,
+                isActive: isCampusSelected && hostelCategoryFilter === 'all',
+                keepDrawerOpen: true,
+                onClick: () => {
+                  setActiveTab('hostels');
+                  setHostelCategoryFilter('all');
+                  setCampusFilter(c);
+                },
+                children: [
+                  {
+                    key: `${c}_featured`,
+                    label: 'Featured',
+                    count: campusList.filter(h => h.ratingAvg >= 4.5 && (h.approvalStatus || 'approved') === 'approved').length,
+                    isActive: isCampusSelected && hostelCategoryFilter === 'featured',
+                    onClick: () => {
+                      setActiveTab('hostels');
+                      setCampusFilter(c);
+                      setHostelCategoryFilter('featured');
+                    },
+                  },
+                  {
+                    key: `${c}_just_for_you`,
+                    label: 'Just For You',
+                    count: campusList.filter(h => h.status !== 'claimed').length,
+                    isActive: isCampusSelected && hostelCategoryFilter === 'just_for_you',
+                    onClick: () => {
+                      setActiveTab('hostels');
+                      setCampusFilter(c);
+                      setHostelCategoryFilter('just_for_you');
+                    },
+                  },
+                  {
+                    key: `${c}_custodians`,
+                    label: 'By Custodians',
+                    count: campusList.filter(h => h.status === 'claimed').length,
+                    isActive: isCampusSelected && hostelCategoryFilter === 'custodians',
+                    onClick: () => {
+                      setActiveTab('hostels');
+                      setCampusFilter(c);
+                      setHostelCategoryFilter('custodians');
+                    },
+                  },
+                ],
+              };
+            }),
+          ],
+        },
+        { id: 'merge', label: 'Merge Duplicates', icon: 'fa-solid fa-code-merge' },
+      ],
+    },
+    {
+      group: 'People & Finance',
+      items: [
+        {
+          id: 'users',
+          label: 'Users Directory',
+          icon: 'fa-solid fa-users',
+          count: users.length,
+          subItems: [
+            {
+              key: 'broker',
+              label: 'Brokers',
+              count: users.filter(u => u.role === 'broker').length,
+              isActive: activeTab === 'users' && userRoleFilter === 'broker',
+              onClick: () => {
+                setActiveTab('users');
+                setUserRoleFilter('broker');
+              },
+            },
+            {
+              key: 'custodian',
+              label: 'Custodians',
+              count: users.filter(u => u.role === 'custodian').length,
+              isActive: activeTab === 'users' && userRoleFilter === 'custodian',
+              onClick: () => {
+                setActiveTab('users');
+                setUserRoleFilter('custodian');
+              },
+            },
+            {
+              key: 'student',
+              label: 'Students',
+              count: users.filter(u => u.role === 'student').length,
+              isActive: activeTab === 'users' && userRoleFilter === 'student',
+              onClick: () => {
+                setActiveTab('users');
+                setUserRoleFilter('student');
+              },
+            },
+            {
+              key: 'all',
+              label: 'All Users',
+              count: users.length,
+              isActive: activeTab === 'users' && userRoleFilter === 'all',
+              onClick: () => {
+                setActiveTab('users');
+                setUserRoleFilter('all');
+              },
+            },
+          ],
+        },
+        {
+          id: 'payments',
+          label: 'Payments & Revenue',
+          icon: 'fa-solid fa-money-bill-wave',
+          count: payments.length,
+          subItems: [
+            {
+              key: 'all',
+              label: 'All Transactions',
+              count: payments.length,
+              isActive: activeTab === 'payments' && paymentFilter === 'all',
+              onClick: () => {
+                setActiveTab('payments');
+                setPaymentFilter('all');
+              },
+            },
+            {
+              key: 'success',
+              label: 'Successful',
+              count: paymentSummary.successCount,
+              isActive: activeTab === 'payments' && paymentFilter === 'success',
+              onClick: () => {
+                setActiveTab('payments');
+                setPaymentFilter('success');
+              },
+            },
+            {
+              key: 'failed',
+              label: 'Failed',
+              count: paymentSummary.failedCount,
+              isActive: activeTab === 'payments' && paymentFilter === 'failed',
+              onClick: () => {
+                setActiveTab('payments');
+                setPaymentFilter('failed');
+              },
+            },
+            {
+              key: 'pending',
+              label: 'Pending',
+              count: paymentSummary.pendingCount,
+              isActive: activeTab === 'payments' && paymentFilter === 'pending',
+              onClick: () => {
+                setActiveTab('payments');
+                setPaymentFilter('pending');
+              },
+            },
+          ],
+        },
+      ],
+    },
+    {
+      group: 'Marketing & Support',
+      items: [
+        { id: 'flyers', label: 'Uni Market Flyers', icon: 'fa-solid fa-bullhorn', count: flyers.length },
+        { id: 'messages', label: 'Contact Inbox', icon: 'fa-solid fa-envelope', count: contactMessages.length, badge: unreadMsgCount },
+        { id: 'reports', label: 'Moderation Reports', icon: 'fa-solid fa-flag' },
+      ],
+    },
+  ];
+
+  const activeNavLabel =
+    sidebarSections.flatMap(s => s.items).find(i => i.id === activeTab)?.label || 'Overview';
+
+  const renderSidebarNav = (onSelect?: () => void) => (
+    <div className="space-y-5">
+      {sidebarSections.map(section => (
+        <div key={section.group}>
+          <div className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            {section.group}
+          </div>
+          <div className="space-y-1">
+            {section.items.map(item => {
+              const isActive = activeTab === item.id;
+              return (
+                <div key={item.id} className="space-y-1">
+                  <button
+                    onClick={() => {
+                      setActiveTab(item.id);
+                      if (!item.subItems) onSelect?.();
+                    }}
+                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition ${
+                      isActive
+                        ? 'bg-[#0f3a98] text-white shadow-sm'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 truncate">
+                      <FaIcon icon={item.icon} className={`text-xs ${isActive ? 'text-[#ffbe00]' : 'text-slate-400'}`} />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    <span className="flex items-center gap-1.5 shrink-0">
+                      {item.badge ? (
+                        <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-bold">
+                          {item.badge}
+                        </span>
+                      ) : null}
+                      {item.count !== undefined && (
+                        <span
+                          className={`text-[11px] font-semibold ${
+                            isActive ? 'text-blue-200' : 'text-slate-400'
+                          }`}
+                        >
+                          {item.count}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+
+                  {isActive && item.subItems && item.subItems.length > 0 && (
+                    <div className="ml-4 pl-3 border-l-2 border-slate-200 space-y-0.5 py-0.5">
+                      {item.subItems.map(sub => {
+                        const showChildren =
+                          sub.children &&
+                          sub.children.length > 0 &&
+                          (sub.isActive || sub.children.some(ch => ch.isActive));
+                        return (
+                          <div key={sub.key} className="space-y-0.5">
+                            <button
+                              onClick={() => {
+                                sub.onClick();
+                                if (!sub.keepDrawerOpen) onSelect?.();
+                              }}
+                              className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition ${
+                                sub.isActive || showChildren
+                                  ? 'bg-[#e8effc] text-[#0f3a98] font-semibold'
+                                  : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
+                              }`}
+                            >
+                              <span className="truncate">{sub.label}</span>
+                              {sub.count !== undefined && (
+                                <span className="text-[10px] opacity-75 shrink-0 ml-2">{sub.count}</span>
+                              )}
+                            </button>
+
+                            {showChildren && sub.children && (
+                              <div className="ml-3 pl-2.5 border-l border-blue-200 space-y-0.5 py-0.5">
+                                {sub.children.map(child => (
+                                  <button
+                                    key={child.key}
+                                    onClick={() => {
+                                      child.onClick();
+                                      onSelect?.();
+                                    }}
+                                    className={`w-full flex items-center justify-between px-2 py-1 rounded-md text-[10.5px] transition ${
+                                      child.isActive
+                                        ? 'bg-[#0f3a98] text-white font-semibold'
+                                        : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
+                                    }`}
+                                  >
+                                    <span className="truncate">{child.label}</span>
+                                    {child.count !== undefined && (
+                                      <span className="text-[10px] opacity-75 shrink-0 ml-2">{child.count}</span>
+                                    )}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 
   return (
     <div className="min-h-screen flex flex-col bg-[#f8faff]">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8">
-        {/* Admin Header */}
-        <div className="bg-slate-900 rounded-2xl p-6 text-white shadow-lg mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center text-xl shadow-md">
-              <FaIcon icon="fa-solid fa-shield-halved" />
+      <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex flex-col lg:flex-row gap-6">
+        {/* Desktop Side Panel */}
+        <aside className="hidden lg:block w-64 shrink-0">
+          <div className="sticky top-20 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-5">
+            <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
+              <div className="w-9 h-9 rounded-xl bg-slate-900 text-amber-400 flex items-center justify-center text-sm">
+                <FaIcon icon="fa-solid fa-shield-halved" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-slate-900 truncate">Admin Operations</div>
+                <div className="text-[11px] text-slate-500 truncate">Hostel Connect UG</div>
+              </div>
             </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold">Hostel Connect Admin Operations</h1>
-              <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
-                Hostels, Broker Assignments, User Control, Payments, Uni Market Flyers & Support Inbox
-              </p>
+            {renderSidebarNav()}
+          </div>
+        </aside>
+
+        {/* Mobile Slide-Over Side Panel */}
+        {sidebarOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden flex">
+            <div className="fixed inset-0 bg-slate-900/50" onClick={() => setSidebarOpen(false)} />
+            <div className="relative w-72 max-w-[85vw] bg-white h-full shadow-2xl p-4 overflow-y-auto z-10 flex flex-col">
+              <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-slate-900 text-amber-400 flex items-center justify-center text-xs">
+                    <FaIcon icon="fa-solid fa-shield-halved" />
+                  </div>
+                  <span className="text-sm font-bold text-slate-900">Admin Menu</span>
+                </div>
+                <button
+                  onClick={() => setSidebarOpen(false)}
+                  className="w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center"
+                >
+                  <FaIcon icon="fa-solid fa-xmark" />
+                </button>
+              </div>
+              {renderSidebarNav(() => setSidebarOpen(false))}
             </div>
           </div>
+        )}
 
-          <button
-            onClick={loadData}
-            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white border border-slate-700 flex items-center gap-2 self-start md:self-auto"
-          >
-            <FaIcon icon="fa-solid fa-rotate" />
-            <span>Refresh Data</span>
-          </button>
-        </div>
+        {/* Main Content Area */}
+        <main className="flex-1 min-w-0">
+          {/* Compact Top Bar */}
+          <div className="bg-slate-900 rounded-2xl p-4 sm:p-5 text-white shadow-md mb-6 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                onClick={() => setSidebarOpen(true)}
+                className="lg:hidden px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold flex items-center gap-2 shrink-0"
+              >
+                <FaIcon icon="fa-solid fa-bars" className="text-amber-400" />
+                <span>Menu</span>
+              </button>
+              <div className="min-w-0">
+                <h1 className="text-base sm:text-xl font-bold truncate">{activeNavLabel}</h1>
+                <p className="text-[11px] sm:text-xs text-slate-300 truncate">
+                  Hostel Connect Admin Operations
+                </p>
+              </div>
+            </div>
 
-        {/* Navigation Tabs */}
-        <div className="flex flex-wrap gap-2 mb-6">
-          {[
-            { id: 'kpis', label: 'Overview', icon: 'fa-solid fa-chart-line' },
-            { id: 'hostels', label: `Hostels & Brokers (${hostels.length})`, badge: pendingCount, icon: 'fa-solid fa-hotel' },
-            { id: 'users', label: `Users (${users.length})`, icon: 'fa-solid fa-users' },
-            { id: 'payments', label: `Payments (${payments.length})`, icon: 'fa-solid fa-money-bill-wave' },
-            { id: 'flyers', label: `Uni Market (${flyers.length})`, icon: 'fa-solid fa-bullhorn' },
-            { id: 'messages', label: `Inbox (${contactMessages.filter(m => m.status === 'new').length})`, icon: 'fa-solid fa-envelope' },
-            { id: 'merge', label: 'Merge Duplicates', icon: 'fa-solid fa-code-merge' },
-            { id: 'reports', label: 'Reports', icon: 'fa-solid fa-flag' },
-          ].map(tab => (
             <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as AdminTab)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-2 ${
-                activeTab === tab.id
-                  ? 'bg-[#0f3a98] text-white shadow-sm'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-              }`}
+              onClick={loadData}
+              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white border border-slate-700 flex items-center gap-2 shrink-0"
             >
-              <FaIcon icon={tab.icon} className="text-xs" />
-              <span>{tab.label}</span>
-              {tab.badge ? (
-                <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-bold">
-                  {tab.badge}
-                </span>
-              ) : null}
+              <FaIcon icon="fa-solid fa-rotate" />
+              <span className="hidden sm:inline">Refresh Data</span>
             </button>
-          ))}
-        </div>
+          </div>
 
-        {adminActionMsg && (
+          {adminActionMsg && (
           <div className="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-medium flex items-center gap-2">
             <FaIcon icon="fa-solid fa-circle-check" className="text-emerald-600" />
             <span>{adminActionMsg}</span>
@@ -593,201 +1001,276 @@ export default function AdminPanelPage() {
           </div>
         )}
 
-        {/* TAB 2: HOSTELS, APPROVALS, FULL EDIT & BROKER ATTACHMENT */}
-        {activeTab === 'hostels' && (
-          <div className="space-y-4">
-            {hostels.map(h => {
-              const approval = h.approvalStatus || 'approved';
-              const hostelOffers = offers.filter(o => o.hostelId === h.id);
-              return (
-                <div key={h.id} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-                  <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-                    <div className="space-y-1.5 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-base font-bold text-slate-900">{h.name}</h3>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold capitalize ${
-                            approval === 'approved'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : approval === 'pending'
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-rose-100 text-rose-800'
-                          }`}
-                        >
-                          {approval}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 capitalize">
-                          {h.status}
-                        </span>
-                      </div>
-                      <div className="text-xs text-slate-600">
-                        {h.campus} • {h.area} • {h.address}
-                      </div>
-                      <p className="text-xs text-slate-500 line-clamp-2">{h.description}</p>
+        {/* TAB 2: HOSTELS, APPROVALS, FULL EDIT & BROKER ATTACHMENT (GROUPED BY CAMPUS) */}
+        {activeTab === 'hostels' && (() => {
+          const visibleHostels = hostels.filter(h => {
+            if (campusFilter !== 'all' && h.campus !== campusFilter) return false;
+            if (hostelCategoryFilter === 'featured') {
+              return h.ratingAvg >= 4.5 && (h.approvalStatus || 'approved') === 'approved';
+            }
+            if (hostelCategoryFilter === 'just_for_you') return h.status !== 'claimed';
+            if (hostelCategoryFilter === 'custodians') return h.status === 'claimed';
+            return true;
+          });
+          const groupedByCampus = visibleHostels.reduce<Record<string, Hostel[]>>((acc, h) => {
+            const key = h.campus || 'Other Campuses';
+            if (!acc[key]) acc[key] = [];
+            acc[key].push(h);
+            return acc;
+          }, {});
 
-                      {/* Attached Brokers / Offers */}
-                      <div className="pt-2">
-                        <div className="text-[11px] font-semibold text-slate-700 mb-1.5">
-                          Attached Brokers / Custodians ({hostelOffers.length}):
-                        </div>
-                        {hostelOffers.length === 0 ? (
-                          <span className="text-xs text-slate-400 italic">No brokers attached yet.</span>
-                        ) : (
-                          <div className="flex flex-wrap gap-2">
-                            {hostelOffers.map(o => (
-                              <div
-                                key={o.id}
-                                className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#e8effc] border border-blue-200 text-xs text-[#0f3a98]"
-                              >
-                                <span className="font-semibold">{o.userName}</span>
-                                <span className="text-[11px] uppercase opacity-75">({o.userRole})</span>
-                                <span className="font-bold text-emerald-700">
-                                  UGX {o.accessFeeUgx.toLocaleString()}
-                                </span>
-                                {o.status === 'hidden' && (
-                                  <span className="text-[10px] bg-rose-100 text-rose-700 px-1.5 rounded">hidden</span>
-                                )}
-                                <button
-                                  onClick={() => handleRemoveOffer(o.id)}
-                                  title="Remove broker"
-                                  className="text-rose-500 hover:text-rose-700 ml-1"
-                                >
-                                  <FaIcon icon="fa-solid fa-xmark" className="text-xs" />
-                                </button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Action Buttons */}
-                    <div className="flex flex-wrap gap-2 shrink-0">
-                      <button
-                        onClick={() => openAttachBroker(h)}
-                        className="px-3 py-1.5 rounded-lg bg-[#0f3a98] hover:bg-[#0a2666] text-white text-xs font-semibold flex items-center gap-1.5"
-                      >
-                        <FaIcon icon="fa-solid fa-user-plus" className="text-[11px] text-[#ffbe00]" />
-                        <span>Attach Broker</span>
-                      </button>
-                      <button
-                        onClick={() => openEditHostel(h)}
-                        className="px-3 py-1.5 rounded-lg border border-slate-300 hover:border-[#0f3a98] text-slate-700 hover:text-[#0f3a98] text-xs font-semibold flex items-center gap-1.5"
-                      >
-                        <FaIcon icon="fa-solid fa-pen" className="text-[11px]" />
-                        <span>Edit Info</span>
-                      </button>
-                      {approval !== 'approved' && (
-                        <button
-                          disabled={moderatingId === h.id}
-                          onClick={() => handleModerateHostel(h.id, { approvalStatus: 'approved' }, `${h.name} approved!`)}
-                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
-                        >
-                          Approve
-                        </button>
-                      )}
-                      {approval !== 'rejected' && (
-                        <button
-                          disabled={moderatingId === h.id}
-                          onClick={() => handleModerateHostel(h.id, { approvalStatus: 'rejected' }, `${h.name} rejected.`)}
-                          className="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold"
-                        >
-                          Reject
-                        </button>
-                      )}
-                      <button
-                        disabled={moderatingId === h.id}
-                        onClick={() =>
-                          handleModerateHostel(
-                            h.id,
-                            { status: h.status === 'suspended' ? 'unclaimed' : 'suspended' },
-                            `${h.name} ${h.status === 'suspended' ? 'unsuspended' : 'suspended'}.`
-                          )
-                        }
-                        className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold"
-                      >
-                        {h.status === 'suspended' ? 'Restore' : 'Suspend'}
-                      </button>
-                    </div>
+          return (
+            <div className="space-y-6">
+              {Object.entries(groupedByCampus).map(([campusName, campusHostels]) => (
+                <section key={campusName} className="space-y-3">
+                  <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                    <h2 className="text-sm sm:text-base font-bold text-[#0f3a98] flex items-center gap-2">
+                      <FaIcon icon="fa-solid fa-graduation-cap" className="text-[#ffbe00]" />
+                      <span>{campusName}</span>
+                    </h2>
+                    <span className="text-xs font-semibold text-slate-500">
+                      {campusHostels.length} {campusHostels.length === 1 ? 'hostel' : 'hostels'}
+                    </span>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+
+                  <div className="space-y-4">
+                    {campusHostels.map(h => {
+                      const approval = h.approvalStatus || 'approved';
+                      const hostelOffers = offers.filter(o => o.hostelId === h.id);
+                      const coverImg =
+                        h.photos?.find(p => p.isCover && p.mediaType !== 'video')?.url ||
+                        h.photos?.find(p => p.mediaType !== 'video')?.url;
+                      const minRent =
+                        h.rooms && h.rooms.length > 0
+                          ? Math.min(...h.rooms.map(r => r.rentUgx))
+                          : null;
+
+                      return (
+                        <div key={h.id} className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+                          <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                            <div className="flex flex-col sm:flex-row gap-4 flex-1 min-w-0">
+                              {coverImg && (
+                                <img
+                                  src={coverImg}
+                                  alt={h.name}
+                                  className="w-full sm:w-28 h-36 sm:h-24 rounded-xl object-cover border border-slate-200 shrink-0"
+                                />
+                              )}
+                              <div className="space-y-1.5 flex-1 min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <h3 className="text-base font-bold text-slate-900">{h.name}</h3>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold capitalize ${
+                                      approval === 'approved'
+                                        ? 'bg-emerald-100 text-emerald-800'
+                                        : approval === 'pending'
+                                          ? 'bg-amber-100 text-amber-800'
+                                          : 'bg-rose-100 text-rose-800'
+                                    }`}
+                                  >
+                                    {approval}
+                                  </span>
+                                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 capitalize">
+                                    {h.status}
+                                  </span>
+                                  {minRent !== null && (
+                                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#e8effc] text-[#0f3a98]">
+                                      From UGX {minRent.toLocaleString()}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-xs text-slate-600">
+                                  {h.area} • {h.address}
+                                </div>
+                                <p className="text-xs text-slate-500 line-clamp-2">{h.description}</p>
+
+                                {/* Attached Brokers / Offers */}
+                                <div className="pt-2">
+                                  <div className="text-[11px] font-semibold text-slate-700 mb-1.5">
+                                    Attached Brokers / Custodians ({hostelOffers.length}):
+                                  </div>
+                                  {hostelOffers.length === 0 ? (
+                                    <span className="text-xs text-slate-400 italic">No brokers attached yet.</span>
+                                  ) : (
+                                    <div className="flex flex-wrap gap-2">
+                                      {hostelOffers.map(o => (
+                                        <div
+                                          key={o.id}
+                                          className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#e8effc] border border-blue-200 text-xs text-[#0f3a98]"
+                                        >
+                                          <span className="font-semibold">{o.userName}</span>
+                                          <span className="text-[11px] uppercase opacity-75">({o.userRole})</span>
+                                          <span className="font-bold text-emerald-700">
+                                            UGX {o.accessFeeUgx.toLocaleString()}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={() => handleEditOfferFee(o)}
+                                            title="Edit inspection fee"
+                                            className="px-1.5 py-0.5 rounded bg-white border border-blue-200 hover:border-[#0f3a98] text-[10px] font-semibold text-[#0f3a98]"
+                                          >
+                                            Edit Fee
+                                          </button>
+                                          {o.status === 'hidden' && (
+                                            <span className="text-[10px] bg-rose-100 text-rose-700 px-1.5 rounded">hidden</span>
+                                          )}
+                                          <button
+                                            onClick={() => handleRemoveOffer(o.id)}
+                                            title="Remove broker"
+                                            className="text-rose-500 hover:text-rose-700 ml-1"
+                                          >
+                                            <FaIcon icon="fa-solid fa-xmark" className="text-xs" />
+                                          </button>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Action Buttons */}
+                            <div className="flex flex-wrap gap-2 shrink-0">
+                              <button
+                                onClick={() => openAttachBroker(h)}
+                                className="px-3 py-1.5 rounded-lg bg-[#0f3a98] hover:bg-[#0a2666] text-white text-xs font-semibold flex items-center gap-1.5"
+                              >
+                                <FaIcon icon="fa-solid fa-user-plus" className="text-[11px] text-[#ffbe00]" />
+                                <span>Attach Broker</span>
+                              </button>
+                              <button
+                                onClick={() => openEditHostel(h)}
+                                className="px-3 py-1.5 rounded-lg border border-slate-300 hover:border-[#0f3a98] text-slate-700 hover:text-[#0f3a98] text-xs font-semibold flex items-center gap-1.5"
+                              >
+                                <FaIcon icon="fa-solid fa-pen" className="text-[11px]" />
+                                <span>Edit Info</span>
+                              </button>
+                              {approval !== 'approved' && (
+                                <button
+                                  disabled={moderatingId === h.id}
+                                  onClick={() => handleModerateHostel(h.id, { approvalStatus: 'approved' }, `${h.name} approved!`)}
+                                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                                >
+                                  Approve
+                                </button>
+                              )}
+                              {approval !== 'rejected' && (
+                                <button
+                                  disabled={moderatingId === h.id}
+                                  onClick={() => handleModerateHostel(h.id, { approvalStatus: 'rejected' }, `${h.name} rejected.`)}
+                                  className="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold"
+                                >
+                                  Reject
+                                </button>
+                              )}
+                              <button
+                                disabled={moderatingId === h.id}
+                                onClick={() =>
+                                  handleModerateHostel(
+                                    h.id,
+                                    { status: h.status === 'suspended' ? 'unclaimed' : 'suspended' },
+                                    `${h.name} ${h.status === 'suspended' ? 'unsuspended' : 'suspended'}.`
+                                  )
+                                }
+                                className="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold"
+                              >
+                                {h.status === 'suspended' ? 'Restore' : 'Suspend'}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              ))}
+            </div>
+          );
+        })()}
 
         {/* TAB 3: USERS (BROKERS, CUSTODIANS, STUDENTS SEPARATELY) */}
         {activeTab === 'users' && (
           <div className="space-y-4">
-            <div className="flex flex-wrap gap-2">
-              {[
-                { id: 'broker', label: `Brokers (${users.filter(u => u.role === 'broker').length})` },
-                { id: 'custodian', label: `Custodians (${users.filter(u => u.role === 'custodian').length})` },
-                { id: 'student', label: `Students (${users.filter(u => u.role === 'student').length})` },
-                { id: 'all', label: `All Users (${users.length})` },
-              ].map(f => (
-                <button
-                  key={f.id}
-                  onClick={() => setUserRoleFilter(f.id as any)}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
-                    userRoleFilter === f.id
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-[#0f3a98] capitalize">
+                {userRoleFilter === 'all' ? 'All Users' : `${userRoleFilter}s`} ({filteredUsers.length})
+              </h2>
             </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[11px]">
-                  <tr>
-                    <th className="px-4 py-3">User</th>
-                    <th className="px-4 py-3">Contact</th>
-                    <th className="px-4 py-3">Role & Details</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredUsers.map(u => (
-                    <tr key={u.id} className="hover:bg-slate-50/60">
-                      <td className="px-4 py-3">
-                        <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                          <span>{u.name}</span>
-                          {u.isVerified && <FaIcon icon="fa-solid fa-circle-check" className="text-[#0f3a98]" />}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {filteredUsers.map(u => {
+                const initials = (u.name || 'HC')
+                  .split(' ')
+                  .map(n => n[0])
+                  .slice(0, 2)
+                  .join('')
+                  .toUpperCase();
+                return (
+                  <div key={u.id} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-4">
+                    <div className="flex items-start gap-3.5">
+                      {/* Profile Picture / Initials Avatar */}
+                      <div className="w-12 h-12 rounded-full bg-[#0f3a98] text-white font-bold text-sm flex items-center justify-center overflow-hidden border-2 border-[#e8effc] shrink-0">
+                        {u.avatarUrl ? (
+                          <img src={u.avatarUrl} alt={u.name} className="w-full h-full object-cover" />
+                        ) : (
+                          <span>{initials}</span>
+                        )}
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-sm font-bold text-slate-900 truncate flex items-center gap-1.5">
+                            <span>{u.name}</span>
+                            {u.isVerified && <FaIcon icon="fa-solid fa-circle-check" className="text-[#0f3a98] text-xs" />}
+                          </h3>
+                          <span className="px-2 py-0.5 rounded bg-[#e8effc] text-[#0f3a98] text-[10px] font-bold uppercase">
+                            {u.role}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                              u.status === 'suspended'
+                                ? 'bg-rose-100 text-rose-800'
+                                : 'bg-emerald-100 text-emerald-800'
+                            }`}
+                          >
+                            {u.status}
+                          </span>
                         </div>
-                        <div className="text-[11px] text-slate-400">ID: {u.id}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-slate-800">{u.phone}</div>
-                        <div className="text-slate-500">{u.email || '—'}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="px-2 py-0.5 rounded bg-[#e8effc] text-[#0f3a98] font-semibold capitalize">
-                          {u.role}
-                        </span>
-                        <div className="text-slate-500 mt-1">
-                          {u.businessName && <span>Biz: {u.businessName} • </span>}
-                          {u.university && <span>{u.university} • </span>}
-                          {u.course && <span>{u.course} • </span>}
-                          {u.idNumber && <span>NIN/ID: {u.idNumber}</span>}
+
+                        <div className="mt-1.5 space-y-1 text-xs text-slate-600">
+                          <div className="flex items-center gap-2">
+                            <FaIcon icon="fa-solid fa-phone" className="text-[11px] text-slate-400 w-3.5" />
+                            <span className="font-medium text-slate-800">{u.phone}</span>
+                          </div>
+                          <div className="flex items-center gap-2 truncate">
+                            <FaIcon icon="fa-solid fa-envelope" className="text-[11px] text-slate-400 w-3.5" />
+                            <span className="truncate">{u.email || 'No email set'}</span>
+                          </div>
+                          {(u.university || u.course || u.businessName || u.idNumber) && (
+                            <div className="flex items-start gap-2 text-[11px] text-slate-500 pt-0.5">
+                              <FaIcon icon="fa-solid fa-id-card" className="text-[11px] text-slate-400 w-3.5 mt-0.5" />
+                              <span>
+                                {[
+                                  u.businessName ? `Business: ${u.businessName}` : null,
+                                  u.university,
+                                  u.course,
+                                  u.idNumber ? `ID: ${u.idNumber}` : null,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' • ')}
+                              </span>
+                            </div>
+                          )}
                         </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold capitalize ${
-                            u.status === 'suspended'
-                              ? 'bg-rose-100 text-rose-800'
-                              : 'bg-emerald-100 text-emerald-800'
-                          }`}
-                        >
-                          {u.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right space-x-2">
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-[11px]">
+                      <div className="text-slate-500">
+                        <span>{u.offerCount} listings</span> •{' '}
+                        <span className="font-semibold text-slate-700">UGX {u.totalPaidUgx.toLocaleString()} paid</span>
+                      </div>
+                      <div className="flex items-center gap-2">
                         <button
                           onClick={() => handleToggleUserVerify(u)}
                           className="px-2.5 py-1 rounded-lg border border-slate-200 hover:border-[#0f3a98] text-slate-700 font-semibold"
@@ -806,11 +1289,11 @@ export default function AdminPanelPage() {
                             {u.status === 'suspended' ? 'Unsuspend' : 'Suspend'}
                           </button>
                         )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
@@ -1076,7 +1559,8 @@ export default function AdminPanelPage() {
             Moderation reports are reviewed alongside hostel approvals and user suspensions.
           </div>
         )}
-      </main>
+        </main>
+      </div>
 
       {/* MODAL: ATTACH BROKER AT ANY FEE */}
       {attachHostel && (
@@ -1139,17 +1623,17 @@ export default function AdminPanelPage() {
         </div>
       )}
 
-      {/* MODAL: EDIT HOSTEL DETAILS */}
+      {/* MODAL: EDIT HOSTEL DETAILS, ROOM PRICES, PHOTOS & INSPECTION FEES */}
       {editingHostel && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-4">
-            <div className="flex justify-between items-center">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-xl space-y-4">
+            <div className="flex justify-between items-center sticky top-0 bg-white pb-2 border-b border-slate-100 z-10">
               <h3 className="text-base font-bold text-[#0f3a98]">Edit Hostel: {editingHostel.name}</h3>
               <button onClick={() => setEditingHostel(null)} className="text-slate-400 hover:text-slate-600">
                 <FaIcon icon="fa-solid fa-xmark" />
               </button>
             </div>
-            <form onSubmit={handleSaveHostelEdit} className="space-y-3">
+            <form onSubmit={handleSaveHostelEdit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Hostel Name</label>
                 <input
@@ -1215,7 +1699,236 @@ export default function AdminPanelPage() {
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
+
+              {/* ROOM TYPES & PRICES */}
+              <div className="border-t border-slate-200 pt-3 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold text-[#0f3a98]">Room Types & Prices (UGX / Semester)</h4>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditRooms(prev => [
+                        ...prev,
+                        {
+                          name: 'Single Room',
+                          type: 'single',
+                          rentUgx: 800000,
+                          roomsTotal: 10,
+                          roomsAvailable: 5,
+                        },
+                      ])
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-[#e8effc] text-[#0f3a98] text-[11px] font-semibold hover:bg-blue-100"
+                  >
+                    + Add Room
+                  </button>
+                </div>
+                {editRooms.length === 0 ? (
+                  <p className="text-xs text-slate-400 italic">No room types added.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {editRooms.map((rm, idx) => (
+                      <div key={rm.id || idx} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                          <input
+                            type="text"
+                            placeholder="Room name"
+                            value={rm.name}
+                            onChange={e => {
+                              const next = [...editRooms];
+                              next[idx] = { ...next[idx], name: e.target.value };
+                              setEditRooms(next);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"
+                          />
+                          <select
+                            value={rm.type}
+                            onChange={e => {
+                              const next = [...editRooms];
+                              next[idx] = { ...next[idx], type: e.target.value };
+                              setEditRooms(next);
+                            }}
+                            className="px-2 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"
+                          >
+                            <option value="single">Single</option>
+                            <option value="double">Double</option>
+                            <option value="self_contained_single">Self-Contained Single</option>
+                            <option value="self_contained_double">Self-Contained Double</option>
+                            <option value="triple">Triple</option>
+                            <option value="quad">Quad</option>
+                          </select>
+                          <input
+                            type="number"
+                            min={0}
+                            step={10000}
+                            placeholder="Rent UGX"
+                            value={rm.rentUgx}
+                            onChange={e => {
+                              const next = [...editRooms];
+                              next[idx] = { ...next[idx], rentUgx: Number(e.target.value) || 0 };
+                              setEditRooms(next);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white font-semibold"
+                          />
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="number"
+                              min={0}
+                              title="Available rooms"
+                              placeholder="Avail"
+                              value={rm.roomsAvailable}
+                              onChange={e => {
+                                const next = [...editRooms];
+                                next[idx] = { ...next[idx], roomsAvailable: Number(e.target.value) || 0 };
+                                setEditRooms(next);
+                              }}
+                              className="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setEditRooms(prev => prev.filter((_, i) => i !== idx))}
+                              className="px-2 py-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs"
+                              title="Remove room"
+                            >
+                              <FaIcon icon="fa-solid fa-trash" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* HOSTEL IMAGES / PHOTOS */}
+              <div className="border-t border-slate-200 pt-3 space-y-2.5">
+                <h4 className="text-xs font-bold text-[#0f3a98]">Hostel Photos & Cover Image</h4>
+                <div className="flex flex-wrap gap-2">
+                  {editPhotos.map((p, idx) => (
+                    <div key={p.id || idx} className="relative w-24 h-20 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 group">
+                      <img src={p.url} alt="" className="w-full h-full object-cover" />
+                      {p.isCover && (
+                        <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-[#0f3a98] text-white text-[9px] font-bold">
+                          COVER
+                        </span>
+                      )}
+                      <div className="absolute inset-x-0 bottom-0 bg-slate-900/75 flex justify-between px-1.5 py-1 text-[10px]">
+                        {!p.isCover ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditPhotos(prev => prev.map((item, i) => ({ ...item, isCover: i === idx })))
+                            }
+                            className="text-amber-300 font-semibold"
+                          >
+                            Set Cover
+                          </button>
+                        ) : (
+                          <span className="text-emerald-300 font-semibold">Primary</span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setEditPhotos(prev => prev.filter((_, i) => i !== idx))}
+                          className="text-rose-300 font-bold"
+                        >
+                          Del
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="url"
+                    placeholder="Paste image URL (https://...)"
+                    value={newPhotoUrl}
+                    onChange={e => setNewPhotoUrl(e.target.value)}
+                    className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!newPhotoUrl.trim()) return;
+                      setEditPhotos(prev => [
+                        ...prev,
+                        { url: newPhotoUrl.trim(), isCover: prev.length === 0, mediaType: 'image' },
+                      ]);
+                      setNewPhotoUrl('');
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-[#e8effc] text-[#0f3a98] text-xs font-semibold"
+                  >
+                    + Add URL
+                  </button>
+                  <label className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer text-center hover:bg-slate-50">
+                    Upload File
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={e => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            setEditPhotos(prev => [
+                              ...prev,
+                              { url: reader.result as string, isCover: prev.length === 0, mediaType: 'image' },
+                            ]);
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* INSPECTION FEES FOR ATTACHED BROKERS */}
+              <div className="border-t border-slate-200 pt-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold text-[#0f3a98]">Inspection Prices (Attached Brokers)</h4>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = editingHostel;
+                      setEditingHostel(null);
+                      openAttachBroker(target);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-[#0f3a98] text-white text-[11px] font-semibold"
+                  >
+                    + Attach Broker
+                  </button>
+                </div>
+                {offers.filter(o => o.hostelId === editingHostel.id).length === 0 ? (
+                  <p className="text-xs text-slate-400 italic">No brokers attached to this hostel yet.</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {offers
+                      .filter(o => o.hostelId === editingHostel.id)
+                      .map(o => (
+                        <div key={o.id} className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                          <div>
+                            <span className="font-semibold text-slate-900">{o.userName}</span>{' '}
+                            <span className="text-slate-500 capitalize">({o.userRole})</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-emerald-700">UGX {o.accessFeeUgx.toLocaleString()}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleEditOfferFee(o)}
+                              className="px-2 py-1 rounded-lg border border-slate-300 bg-white text-[11px] font-semibold text-[#0f3a98]"
+                            >
+                              Change Fee
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setEditingHostel(null)}
@@ -1228,7 +1941,7 @@ export default function AdminPanelPage() {
                   disabled={editHostelSaving}
                   className="px-4 py-2 rounded-xl bg-[#0f3a98] text-white text-xs font-semibold"
                 >
-                  {editHostelSaving ? 'Saving...' : 'Save Changes'}
+                  {editHostelSaving ? 'Saving...' : 'Save All Changes'}
                 </button>
               </div>
             </form>
@@ -1391,8 +2104,6 @@ export default function AdminPanelPage() {
           </div>
         </div>
       )}
-
-      <Footer />
     </div>
   );
 }

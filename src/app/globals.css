@@ -33,7 +33,12 @@ body {
 }
 
 b, strong {
-  font-weight: 500;
+  font-weight: 600;
+}
+
+.font-bold,
+.font-extrabold {
+  font-weight: 600 !important;
 }
 
 /* Custom scrollbars */

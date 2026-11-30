@@ -4,7 +4,7 @@ import './globals.css';
 import { AuthProvider } from '@/lib/auth-context';
 
 const poppins = Poppins({
-  weight: ['300', '400', '500', '600', '700', '800'],
+  weight: ['300', '400', '500', '600'],
   subsets: ['latin'],
   display: 'swap',
   variable: '--font-poppins',
