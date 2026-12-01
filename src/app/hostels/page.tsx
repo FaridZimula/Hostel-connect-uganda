@@ -55,7 +55,7 @@ function CategoryHostelsContent() {
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
 
   useEffect(() => {
-    fetch('/api/v1/hostels')
+    fetch('/api/v1/hostels', { cache: 'no-store' })
       .then(r => r.json())
       .then(data => {
         if (data.success && Array.isArray(data.hostels) && data.hostels.length > 0) {

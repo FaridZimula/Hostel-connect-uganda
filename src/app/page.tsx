@@ -98,9 +98,9 @@ export default function HomePage() {
 
   const loadHostels = async () => {
     try {
-      const res = await fetch('/api/v1/hostels');
+      const res = await fetch('/api/v1/hostels', { cache: 'no-store' });
       const data = await res.json();
-      if (data.success && Array.isArray(data.hostels) && data.hostels.length > 0) {
+      if (data.success && Array.isArray(data.hostels)) {
         setHostels(data.hostels);
       }
     } catch (e) {

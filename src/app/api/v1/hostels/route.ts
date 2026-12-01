@@ -109,12 +109,19 @@ export async function GET(request: Request) {
     results.sort((a, b) => b.ratingAvg - a.ratingAvg);
   }
 
-  return NextResponse.json({
-    success: true,
-    total: results.length,
-    hostels: results,
-    ...(includeUnapproved ? { offers: db.offers } : {})
-  });
+  return NextResponse.json(
+    {
+      success: true,
+      total: results.length,
+      hostels: results,
+      ...(includeUnapproved ? { offers: db.offers } : {})
+    },
+    {
+      headers: {
+        'Cache-Control': 'no-store, max-age=0',
+      },
+    }
+  );
 }
 
 // POST /api/v1/hostels

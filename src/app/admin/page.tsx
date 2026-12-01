@@ -1156,11 +1156,11 @@ return (
         <aside className="hidden lg:block w-64 shrink-0">
           <div className="sticky top-20 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-5">
             <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
-              <div className="w-9 h-9 rounded-xl bg-slate-900 text-amber-400 flex items-center justify-center text-sm">
+              <div className="w-9 h-9 rounded-xl bg-[#0f3a98] text-[#ffbe00] flex items-center justify-center text-sm">
                 <FaIcon icon="fa-solid fa-shield-halved" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-bold text-slate-900 truncate">Admin Operations</div>
+                <div className="text-xs font-bold text-[#0f3a98] truncate">Admin Operations</div>
                 <div className="text-[11px] text-slate-500 truncate">Hostel Connect UG</div>
               </div>
             </div>
@@ -1175,10 +1175,10 @@ return (
             <div className="relative w-72 max-w-[85vw] bg-white h-full shadow-2xl p-4 overflow-y-auto z-10 flex flex-col">
               <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-slate-900 text-amber-400 flex items-center justify-center text-xs">
+                  <div className="w-8 h-8 rounded-lg bg-[#0f3a98] text-[#ffbe00] flex items-center justify-center text-xs">
                     <FaIcon icon="fa-solid fa-shield-halved" />
                   </div>
-                  <span className="text-sm font-bold text-slate-900">Admin Menu</span>
+                  <span className="text-sm font-bold text-[#0f3a98]">Admin Menu</span>
                 </div>
                 <button
                   onClick={() => setSidebarOpen(false)}
@@ -1195,18 +1195,18 @@ return (
         {/* Main Content Area */}
         <main className="flex-1 min-w-0">
           {/* Compact Top Bar */}
-          <div className="bg-slate-900 rounded-2xl p-4 sm:p-5 text-white shadow-md mb-6 flex items-center justify-between gap-3">
+          <div className="bg-[#0f3a98] rounded-2xl p-4 sm:p-5 text-white shadow-md mb-6 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 onClick={() => setSidebarOpen(true)}
-                className="lg:hidden px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold flex items-center gap-2 shrink-0"
+                className="lg:hidden px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-semibold flex items-center gap-2 shrink-0"
               >
-                <FaIcon icon="fa-solid fa-bars" className="text-amber-400" />
+                <FaIcon icon="fa-solid fa-bars" className="text-[#ffbe00]" />
                 <span>Menu</span>
               </button>
               <div className="min-w-0">
                 <h1 className="text-base sm:text-xl font-bold truncate">{activeNavLabel}</h1>
-                <p className="text-[11px] sm:text-xs text-slate-300 truncate">
+                <p className="text-[11px] sm:text-xs text-blue-100 truncate">
                   Hostel Connect Admin Operations
                 </p>
               </div>
@@ -1214,7 +1214,7 @@ return (
 
             <button
               onClick={loadData}
-              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white border border-slate-700 flex items-center gap-2 shrink-0"
+              className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold text-white border border-white/20 flex items-center gap-2 shrink-0 transition"
             >
               <FaIcon icon="fa-solid fa-rotate" />
               <span className="hidden sm:inline">Refresh Data</span>
@@ -1805,7 +1805,7 @@ return (
                   key={st}
                   onClick={() => setPaymentFilter(st)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize ${
-                    paymentFilter === st ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600'
+                    paymentFilter === st ? 'bg-[#0f3a98] text-white' : 'bg-white border border-slate-200 text-slate-600'
                   }`}
                 >
                   {st}
