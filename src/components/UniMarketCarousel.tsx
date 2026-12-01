@@ -32,7 +32,7 @@ const DEFAULT_FLYERS: BusinessFlyer[] = [
     imageUrl: 'https://images.unsplash.com/photo-1545173168-9f1947eebb7f?auto=format&fit=crop&w=1400&q=80',
     contactAction: {
       type: 'whatsapp',
-      value: 'https://wa.me/256700000000?text=Hello%20Kampala%20Express%20Laundromat,%20I%20need%20student%20laundry%20pickup',
+      value: 'https://wa.me/256793919128?text=Hello%20Kampala%20Express%20Laundromat,%20I%20need%20student%20laundry%20pickup',
       label: 'Order Pickup'
     }
   },
@@ -47,7 +47,7 @@ const DEFAULT_FLYERS: BusinessFlyer[] = [
     imageUrl: 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=1400&q=80',
     contactAction: {
       type: 'whatsapp',
-      value: 'https://wa.me/256700000000?text=Hello%20Campus%20Bite,%20can%20I%20view%20today%20special%20menu',
+      value: 'https://wa.me/256793919128?text=Hello%20Campus%20Bite,%20can%20I%20view%20today%20special%20menu',
       label: 'View Menu'
     }
   },
@@ -62,7 +62,7 @@ const DEFAULT_FLYERS: BusinessFlyer[] = [
     imageUrl: 'https://images.unsplash.com/photo-1597872200969-2b65d56bd16b?auto=format&fit=crop&w=1400&q=80',
     contactAction: {
       type: 'call',
-      value: 'tel:+256700000000',
+      value: 'tel:+256793919128',
       label: 'Call Technician'
     }
   },
@@ -77,7 +77,7 @@ const DEFAULT_FLYERS: BusinessFlyer[] = [
     imageUrl: 'https://images.unsplash.com/photo-1568667256549-094345857637?auto=format&fit=crop&w=1400&q=80',
     contactAction: {
       type: 'whatsapp',
-      value: 'https://wa.me/256700000000?text=Hello%20Scholars%20Print,%20I%20have%20coursework%20to%20print',
+      value: 'https://wa.me/256793919128?text=Hello%20Scholars%20Print,%20I%20have%20coursework%20to%20print',
       label: 'Send Documents'
     }
   },
@@ -92,7 +92,7 @@ const DEFAULT_FLYERS: BusinessFlyer[] = [
     imageUrl: 'https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=1400&q=80',
     contactAction: {
       type: 'whatsapp',
-      value: 'https://wa.me/256700000000?text=Hello%20SafeRide,%20I%20want%20to%20book%20a%20campus%20rider',
+      value: 'https://wa.me/256793919128?text=Hello%20SafeRide,%20I%20want%20to%20book%20a%20campus%20rider',
       label: 'Book Ride'
     }
   },
@@ -107,7 +107,7 @@ const DEFAULT_FLYERS: BusinessFlyer[] = [
     imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=crop&w=1400&q=80',
     contactAction: {
       type: 'whatsapp',
-      value: 'https://wa.me/256700000000?text=Hello%20Peak%20Fitness,%20tell%20me%20about%20the%20student%20pass',
+      value: 'https://wa.me/256793919128?text=Hello%20Peak%20Fitness,%20tell%20me%20about%20the%20student%20pass',
       label: 'Get Student Pass'
     }
   },
@@ -122,7 +122,7 @@ const DEFAULT_FLYERS: BusinessFlyer[] = [
     imageUrl: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1400&q=80',
     contactAction: {
       type: 'whatsapp',
-      value: 'https://wa.me/256700000000?text=Hello%20Fresh%20Mart,%20I%20need%20cooking%20gas%20refill%20delivered',
+      value: 'https://wa.me/256793919128?text=Hello%20Fresh%20Mart,%20I%20need%20cooking%20gas%20refill%20delivered',
       label: 'Order Essentials'
     }
   }
@@ -255,7 +255,7 @@ export default function UniMarketCarousel() {
             const isActive = index === currentIndex;
             const whatsappUrl = flyer.contactAction.type === 'whatsapp'
               ? flyer.contactAction.value
-              : `https://wa.me/256700000000?text=Hello%20${encodeURIComponent(flyer.businessName)},%20I%20saw%20your%20flyer%20on%20Hostel%20Connect`;
+              : `https://wa.me/256793919128?text=Hello%20${encodeURIComponent(flyer.businessName)},%20I%20saw%20your%20flyer%20on%20Hostel%20Connect`;
 
             return (
               <div

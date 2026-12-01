@@ -175,7 +175,7 @@ export default function ContactPage() {
                 <FaIcon icon="fa-solid fa-phone" className="text-[#0f3a98] mt-0.5" />
                 <div>
                   <div className="font-semibold text-slate-900">Phone / WhatsApp</div>
-                  <div>+256 700 000 000</div>
+                  <div>0793919128 (+256 793 919 128)</div>
                 </div>
               </div>
               <div className="flex items-start gap-3 text-xs text-slate-600">

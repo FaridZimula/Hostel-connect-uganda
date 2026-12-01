@@ -510,7 +510,7 @@ export default function AdminPanelPage() {
       discountBadge: '',
       imageUrl: 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=1400&q=80',
       contactType: 'whatsapp',
-      contactValue: 'https://wa.me/256700000000',
+      contactValue: 'https://wa.me/256793919128',
       contactLabel: 'Contact Business',
       isActive: true,
       order: flyers.length + 1,
@@ -1093,19 +1093,6 @@ return (
               </svg>
               <span>Continue with Google</span>
             </button>
-
-            {currentUser && !ALLOWED_ADMIN_EMAILS.includes(String(currentUser.email || '').trim().toLowerCase()) && (
-              <button
-                type="button"
-                onClick={() => {
-                  logout();
-                  setLoginError('');
-                }}
-                className="w-full py-2 rounded-xl text-xs font-medium text-slate-500 hover:text-rose-600 transition"
-              >
-                Sign out of {currentUser.email || currentUser.name}
-              </button>
-            )}
           </div>
         </div>
       </div>
