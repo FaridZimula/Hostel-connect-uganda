@@ -91,7 +91,7 @@ export default function AdminPanelPage() {
   // Server-verified Admin Session Gate
   const [authChecking, setAuthChecking] = useState(true);
   const [isServerAdmin, setIsServerAdmin] = useState(false);
-  const [loginIdentifier, setLoginIdentifier] = useState('admin@hostelconnect.ug');
+  const [loginIdentifier, setLoginIdentifier] = useState('hostelconnectuganda@gmail.com');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
@@ -280,11 +280,15 @@ export default function AdminPanelPage() {
     const meRes = await fetch('/api/v1/auth/me', { cache: 'no-store' });
     const meData = await meRes.json();
     setLoginLoading(false);
-    if (meData?.success && meData.user?.role === 'admin') {
+    if (
+      meData?.success &&
+      meData.user?.role === 'admin' &&
+      String(meData.user?.email || '').toLowerCase() === 'hostelconnectuganda@gmail.com'
+    ) {
       setIsServerAdmin(true);
       await loadData();
     } else {
-      setLoginError('This account does not have Admin permissions.');
+      setLoginError('Only hostelconnectuganda@gmail.com is authorized to access the Admin Dashboard.');
       logout();
     }
   };
@@ -1015,6 +1019,47 @@ return (
                 <span>{loginError}</span>
               </div>
             )}
+
+            <form onSubmit={handleAdminSignIn} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Admin Email or Phone</label>
+                <input
+                  type="text"
+                  required
+                  value={loginIdentifier}
+                  onChange={e => setLoginIdentifier(e.target.value)}
+                  placeholder="hostelconnectuganda@gmail.com"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-[#0f3a98]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+                <input
+                  type="password"
+                  required
+                  value={loginPassword}
+                  onChange={e => setLoginPassword(e.target.value)}
+                  placeholder="Enter your admin password"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-[#0f3a98]"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loginLoading}
+                className="w-full py-2.5 rounded-xl bg-[#0f3a98] hover:bg-[#0a2666] disabled:opacity-60 text-white text-xs font-semibold shadow-sm transition"
+              >
+                {loginLoading ? 'Signing in...' : 'Sign In to Admin Panel'}
+              </button>
+            </form>
+
+            <div className="relative py-1">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-slate-200" />
+              </div>
+              <div className="relative flex justify-center text-[11px]">
+                <span className="bg-white px-2 text-slate-400">or</span>
+              </div>
+            </div>
 
             <button
               type="button"
