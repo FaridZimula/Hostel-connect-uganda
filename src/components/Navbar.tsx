@@ -55,18 +55,10 @@ export default function Navbar({ onOpenAuth, shortlistCount = 0, onOpenCompare }
         )}
 
         {/* User Account / Login & Register Action */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 shrink-0">
           <Link
             href="/contact"
-            className="hidden lg:inline-flex px-3 py-1.5 rounded-lg border border-slate-200 hover:border-[#0f3a98] text-slate-700 hover:text-[#0f3a98] text-xs sm:text-sm font-medium transition items-center gap-1.5"
-          >
-            <FaIcon icon="fa-solid fa-headset" className="text-xs text-[#0f3a98]" />
-            <span>Contact Us</span>
-          </Link>
-          <Link
-            href="/contact"
-            onClick={() => setMobileMenuOpen(false)}
-            className="w-full py-2.5 px-4 rounded-xl border border-slate-200 bg-white hover:bg-[#e8effc] text-[#0f3a98] text-sm font-semibold transition flex items-center justify-center gap-2"
+            className="hidden lg:inline-flex px-3 py-1.5 rounded-lg border border-slate-200 hover:border-[#0f3a98] text-slate-700 hover:text-[#0f3a98] text-xs font-medium transition items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <FaIcon icon="fa-solid fa-headset" className="text-xs text-[#0f3a98]" />
             <span>Contact Us</span>
@@ -74,17 +66,17 @@ export default function Navbar({ onOpenAuth, shortlistCount = 0, onOpenCompare }
 
           <Link
             href="/download"
-            className="hidden lg:inline-flex px-3.5 py-1.5 rounded-lg bg-[#ffbe00] hover:bg-[#e5aa00] text-[#0f3a98] text-xs sm:text-sm font-medium shadow-sm transition items-center gap-1.5"
+            className="hidden lg:inline-flex px-3.5 py-1.5 rounded-lg bg-[#ffbe00] hover:bg-[#e5aa00] text-[#0f3a98] text-xs font-medium shadow-sm transition items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <FaIcon icon="fa-solid fa-download" className="text-xs" />
             <span>Download Our App</span>
           </Link>
           {currentUser ? (
-            <div className="hidden md:flex items-center gap-2.5">
+            <div className="hidden md:flex items-center gap-2.5 shrink-0">
               {(currentUser.role === 'custodian' || currentUser.role === 'broker') && (
                 <Link
                   href="/seller"
-                  className="px-3 py-1.5 rounded-lg bg-[#e8effc] hover:bg-blue-100 text-[#0f3a98] text-xs font-medium border border-blue-200 transition flex items-center gap-1.5"
+                  className="px-3 py-1.5 rounded-lg bg-[#e8effc] hover:bg-blue-100 text-[#0f3a98] text-xs font-medium border border-blue-200 transition flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <FaIcon
                     icon={currentUser.role === 'custodian' ? 'fa-solid fa-hotel' : 'fa-solid fa-person-walking'}
@@ -96,23 +88,23 @@ export default function Navbar({ onOpenAuth, shortlistCount = 0, onOpenCompare }
               {canAccessAdmin && (
                 <Link
                   href="/admin"
-                  className="px-3 py-1.5 rounded-lg bg-[#e8effc] hover:bg-blue-100 text-[#0f3a98] text-xs font-medium border border-blue-200 transition flex items-center gap-1.5"
+                  className="px-3 py-1.5 rounded-lg bg-[#e8effc] hover:bg-blue-100 text-[#0f3a98] text-xs font-medium border border-blue-200 transition flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <FaIcon icon="fa-solid fa-shield-halved" className="text-xs text-[#0f3a98]" />
                   <span>Admin Panel</span>
                 </Link>
               )}
-              <div className="text-right">
-                <div className="text-xs font-medium text-slate-900 flex items-center justify-end gap-1.5">
-                  {currentUser.name}
+              <div className="text-right max-w-[160px] leading-tight">
+                <div className="text-xs font-medium text-slate-900 flex items-center justify-end gap-1 truncate">
+                  <span className="truncate">{currentUser.name}</span>
                   {currentUser.isVerified && (
-                    <FaIcon icon="fa-solid fa-circle-check" className="text-xs text-[#0f3a98]" />
+                    <FaIcon icon="fa-solid fa-circle-check" className="text-xs text-[#0f3a98] shrink-0" />
                   )}
                 </div>
-                <div className="text-[11px] text-slate-500 capitalize flex items-center justify-end gap-1 font-normal">
-                  <span className="text-[#0f3a98] font-medium">{currentUser.role}</span>
+                <div className="text-[11px] text-slate-500 capitalize flex items-center justify-end gap-1 font-normal truncate">
+                  <span className="text-[#0f3a98] font-medium shrink-0">{currentUser.role}</span>
                   {currentUser.university && (
-                    <span className="text-slate-400">• {currentUser.university}</span>
+                    <span className="text-slate-400 truncate">• {currentUser.university}</span>
                   )}
                 </div>
               </div>
