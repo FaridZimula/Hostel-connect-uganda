@@ -27,10 +27,11 @@ export async function GET(request: Request) {
     return NextResponse.redirect(new URL('/?auth_error=invalid_state', url.origin));
   }
 
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim().replace(/^["']|["']$/g, '');
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim().replace(/^["']|["']$/g, '');
   const redirectUri =
-    process.env.GOOGLE_REDIRECT_URI || `${url.origin}/api/v1/auth/google/callback`;
+    process.env.GOOGLE_REDIRECT_URI?.trim().replace(/^["']|["']$/g, '') ||
+    `${url.origin}/api/v1/auth/google/callback`;
 
   if (!clientId || !clientSecret) {
     return NextResponse.redirect(new URL('/?auth_error=google_not_configured', url.origin));

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim().replace(/^["']|["']$/g, '');
   const checkOnly = url.searchParams.get('check') === '1';
 
   if (!clientId) {
@@ -24,7 +24,8 @@ export async function GET(request: Request) {
   }
 
   const redirectUri =
-    process.env.GOOGLE_REDIRECT_URI || `${url.origin}/api/v1/auth/google/callback`;
+    process.env.GOOGLE_REDIRECT_URI?.trim().replace(/^["']|["']$/g, '') ||
+    `${url.origin}/api/v1/auth/google/callback`;
 
   const state = crypto.randomUUID();
   const googleAuthUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
