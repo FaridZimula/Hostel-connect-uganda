@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/data-store';
 import { normalizeHostelName } from '@/lib/duplicate-detector';
 import { prisma } from '@/lib/prisma';
-import { requireAuth } from '@/lib/auth-server';
+import { ALLOWED_ADMIN_EMAIL, requireAuth } from '@/lib/auth-server';
 import {
   ensurePostgresHydrated,
   syncHostelToPostgres,
@@ -67,7 +67,9 @@ export async function PUT(
   const auth = await requireAuth();
   if (auth.errorResponse) return auth.errorResponse;
   const sessionUser = auth.user;
-  const isAdmin = sessionUser.role === 'admin';
+  const isAdmin =
+    sessionUser.role === 'admin' &&
+    sessionUser.email?.toLowerCase() === ALLOWED_ADMIN_EMAIL;
 
   await ensurePostgresHydrated();
   const { id } = await params;

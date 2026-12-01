@@ -4,6 +4,7 @@ import { jwtVerify, SignJWT } from 'jose';
 import { prisma } from '@/lib/prisma';
 
 const COOKIE_NAME = 'hc_session';
+export const ALLOWED_ADMIN_EMAIL = 'hostelconnectuganda@gmail.com';
 
 export function getJwtSecret(): Uint8Array {
   return new TextEncoder().encode(
@@ -114,10 +115,17 @@ export async function requireAdmin(): Promise<
   const auth = await requireAuth();
   if (auth.errorResponse) return auth;
 
-  if (auth.user.role !== 'admin') {
+  const isAllowedAdmin =
+    auth.user.role === 'admin' &&
+    auth.user.email?.toLowerCase() === ALLOWED_ADMIN_EMAIL;
+
+  if (!isAllowedAdmin) {
     return {
       errorResponse: NextResponse.json(
-        { success: false, error: 'Admin access required.' },
+        {
+          success: false,
+          error: `Admin access is restricted strictly to ${ALLOWED_ADMIN_EMAIL}.`,
+        },
         { status: 403 }
       ),
     };
