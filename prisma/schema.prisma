@@ -259,3 +259,16 @@ model ContactMessage {
   createdAt DateTime @default(now())
 }
 
+model PasswordResetToken {
+  id        String   @id
+  userId    String
+  email     String
+  codeHash  String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([email])
+}
+

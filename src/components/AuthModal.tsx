@@ -16,7 +16,15 @@ interface AuthModalProps {
 export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: AuthModalProps) {
   const router = useRouter();
   const { currentUser, switchRole, loginWithCredentials, loginWithGoogle, registerUser } = useAuth();
-  const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+  const [mode, setMode] = useState<'login' | 'register' | 'recover'>(initialMode);
+
+  // Password recovery fields
+  const [recoverStep, setRecoverStep] = useState<'request' | 'verify'>('request');
+  const [recoverIdentifier, setRecoverIdentifier] = useState('');
+  const [recoverCode, setRecoverCode] = useState('');
+  const [recoverNewPassword, setRecoverNewPassword] = useState('');
+  const [showRecoverPassword, setShowRecoverPassword] = useState(false);
+  const [recoverSuccess, setRecoverSuccess] = useState('');
   
   // Login fields
   const [loginIdentifier, setLoginIdentifier] = useState('');
@@ -43,6 +51,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
   React.useEffect(() => {
     if (isOpen) {
       setMode(initialMode);
+      setRecoverStep('request');
+      setRecoverSuccess('');
       setError('');
     }
   }, [isOpen, initialMode]);
@@ -114,6 +124,65 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
     }
   };
 
+  const handleRequestResetCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setRecoverSuccess('');
+    setLoading(true);
+    try {
+      const res = await fetch('/api/v1/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: recoverIdentifier }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setRecoverSuccess(data.message || 'Recovery code sent to your email.');
+        setRecoverStep('verify');
+      } else {
+        setError(data.error || 'Could not send recovery code.');
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Network error while requesting recovery code.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleConfirmResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setRecoverSuccess('');
+    setLoading(true);
+    try {
+      const res = await fetch('/api/v1/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          identifier: recoverIdentifier,
+          code: recoverCode,
+          newPassword: recoverNewPassword,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setLoginIdentifier(recoverIdentifier);
+        setLoginPassword('');
+        setRecoverCode('');
+        setRecoverNewPassword('');
+        setRecoverStep('request');
+        setMode('login');
+        setRecoverSuccess(data.message || 'Password updated! Sign in with your new password.');
+      } else {
+        setError(data.error || 'Could not reset password.');
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Network error while resetting password.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleQuickRoleLogin = (targetRole: 'student' | 'broker' | 'custodian') => {
     setError('');
     switchRole(targetRole);
@@ -148,12 +217,14 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
             />
           </div>
           <h3 className="text-lg sm:text-xl font-medium text-[#0f3a98] tracking-tight">
-            {mode === 'login' ? 'Welcome Back' : 'Create an Account'}
+            {mode === 'login' ? 'Welcome Back' : mode === 'recover' ? 'Recover Account' : 'Create an Account'}
           </h3>
           <p className="text-xs text-slate-500 mt-0.5 font-normal max-w-xs mx-auto">
-            {mode === 'login' 
-              ? 'Sign in to access verified student accommodations' 
-              : 'Join as a Student, Custodian, or Broker in Uganda'}
+            {mode === 'login'
+              ? 'Sign in to access verified student accommodations'
+              : mode === 'recover'
+                ? 'Reset your password using a 6-digit email recovery code'
+                : 'Join as a Student, Custodian, or Broker in Uganda'}
           </p>
 
           {/* Mode Tabs (Sign In / Register) */}
@@ -379,12 +450,25 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
                   </label>
                   <button
                     type="button"
-                    onClick={() => alert('Password reset link will be sent to your email or phone number.')}
+                    onClick={() => {
+                      setError('');
+                      setRecoverSuccess('');
+                      setRecoverIdentifier(loginIdentifier);
+                      setRecoverStep('request');
+                      setMode('recover');
+                    }}
                     className="text-[#0f3a98] hover:underline font-medium"
                   >
                     Forgot password?
                   </button>
                 </div>
+
+                {recoverSuccess && mode === 'login' && (
+                  <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
+                    <FaIcon icon="fa-solid fa-circle-check" className="shrink-0 text-emerald-600" />
+                    <span>{recoverSuccess}</span>
+                  </div>
+                )}
 
                 {/* Submit Button */}
                 <button
@@ -396,6 +480,113 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
                   <FaIcon icon="fa-solid fa-arrow-right" className="text-xs text-white" />
                 </button>
               </form>
+            </div>
+          ) : mode === 'recover' ? (
+            /* ================= ACCOUNT RECOVERY MODE (EMAIL / PHONE LOOKUP) ================= */
+            <div className="space-y-4">
+              {recoverSuccess && (
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
+                  <FaIcon icon="fa-solid fa-circle-check" className="shrink-0 text-emerald-600" />
+                  <span>{recoverSuccess}</span>
+                </div>
+              )}
+
+              {recoverStep === 'request' ? (
+                <form onSubmit={handleRequestResetCode} className="space-y-3.5">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Registered Email or Phone Number
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={recoverIdentifier}
+                      onChange={e => setRecoverIdentifier(e.target.value)}
+                      placeholder="e.g. you@gmail.com or 0765458906"
+                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f3a98]"
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      We&apos;ll send a 6-digit recovery code to the email address linked to your account.
+                    </p>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full py-2.5 rounded-xl bg-[#0f3a98] hover:bg-[#0a2666] disabled:opacity-60 text-white font-medium text-sm shadow-md transition"
+                  >
+                    {loading ? 'Sending code...' : 'Send 6-Digit Recovery Code'}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleConfirmResetPassword} className="space-y-3.5">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      6-Digit Recovery Code
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={6}
+                      value={recoverCode}
+                      onChange={e => setRecoverCode(e.target.value)}
+                      placeholder="123456"
+                      className="w-full px-3.5 py-2.5 text-center tracking-[0.35em] font-semibold text-base rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f3a98]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      New Password (min 6 characters)
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showRecoverPassword ? 'text' : 'password'}
+                        required
+                        minLength={6}
+                        value={recoverNewPassword}
+                        onChange={e => setRecoverNewPassword(e.target.value)}
+                        placeholder="Enter new password"
+                        className="w-full px-3.5 py-2.5 pr-10 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f3a98]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowRecoverPassword(p => !p)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                      >
+                        <FaIcon icon={showRecoverPassword ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye'} className="text-xs" />
+                      </button>
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full py-2.5 rounded-xl bg-[#0f3a98] hover:bg-[#0a2666] disabled:opacity-60 text-white font-medium text-sm shadow-md transition"
+                  >
+                    {loading ? 'Resetting password...' : 'Reset Password'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRecoverStep('request');
+                      setError('');
+                    }}
+                    className="w-full py-1.5 text-xs text-[#0f3a98] hover:underline font-medium"
+                  >
+                    Didn&apos;t get the code? Request a new one
+                  </button>
+                </form>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setError('');
+                  setRecoverSuccess('');
+                }}
+                className="w-full py-2 text-xs text-slate-500 hover:text-[#0f3a98] font-medium"
+              >
+                ← Back to Sign In
+              </button>
             </div>
           ) : (
             /* ================= REGISTER MODE (NO GOOGLE BUTTON, COLLECTS EMAIL) ================= */
