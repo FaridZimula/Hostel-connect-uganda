@@ -100,6 +100,7 @@ export default function AdminPanelPage() {
   const [isServerAdmin, setIsServerAdmin] = useState(false);
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
 
@@ -1037,14 +1038,24 @@ return (
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-                <input
-                  type="password"
-                  required
-                  value={loginPassword}
-                  onChange={e => setLoginPassword(e.target.value)}
-                  placeholder="Enter your admin password"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-[#0f3a98]"
-                />
+                <div className="relative">
+                  <input
+                    type={showLoginPassword ? 'text' : 'password'}
+                    required
+                    value={loginPassword}
+                    onChange={e => setLoginPassword(e.target.value)}
+                    placeholder="Enter your admin password"
+                    className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-[#0f3a98]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginPassword(prev => !prev)}
+                    aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0f3a98] transition"
+                  >
+                    <FaIcon icon={showLoginPassword ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye'} className="text-xs" />
+                  </button>
+                </div>
               </div>
               <button
                 type="submit"
