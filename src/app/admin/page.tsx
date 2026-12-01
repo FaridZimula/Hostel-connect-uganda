@@ -83,6 +83,21 @@ interface ContactMsgRow {
   createdAt: string;
 }
 
+interface ReportRow {
+  id: string;
+  reporterId: string;
+  reporterPhone?: string;
+  targetType: string;
+  targetId: string;
+  targetName: string;
+  reason: string;
+  details?: string;
+  status: string;
+  resolvedBy?: string;
+  actionTaken?: string;
+  createdAt: string;
+}
+
 const ALLOWED_ADMIN_EMAILS = [
   'hostelconnectuganda@gmail.com',
   'faridzimula602@gmail.com',
@@ -120,6 +135,7 @@ export default function AdminPanelPage() {
   });
   const [flyers, setFlyers] = useState<FlyerRow[]>([]);
   const [contactMessages, setContactMessages] = useState<ContactMsgRow[]>([]);
+  const [reports, setReports] = useState<ReportRow[]>([]);
 
   const [adminActionMsg, setAdminActionMsg] = useState('');
   const [moderatingId, setModeratingId] = useState<string | null>(null);
@@ -197,10 +213,22 @@ export default function AdminPanelPage() {
   const [mergeLoading, setMergeLoading] = useState(false);
   const [mergeSuccessMsg, setMergeSuccessMsg] = useState('');
 
+  const adminFetch = (input: string, init?: RequestInit) => {
+    let token: string | null = null;
+    try {
+      token = localStorage.getItem('hc_auth_token');
+    } catch {}
+    const headers = new Headers(init?.headers || {});
+    if (token && !headers.has('Authorization')) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+    return fetch(input, { ...init, headers });
+  };
+
   const verifyAdminSession = async () => {
     setAuthChecking(true);
     try {
-      const res = await fetch('/api/v1/auth/me', { cache: 'no-store' });
+      const res = await adminFetch('/api/v1/auth/me', { cache: 'no-store' });
       const data = await res.json();
       const email = String(data?.user?.email || '').trim().toLowerCase();
       if (
@@ -227,13 +255,14 @@ export default function AdminPanelPage() {
 
   const loadData = async () => {
     try {
-      const [hRes, uRes, oRes, pRes, fRes, cRes] = await Promise.all([
-        fetch('/api/v1/hostels?includeUnapproved=true'),
-        fetch('/api/v1/admin/users?role=all'),
-        fetch('/api/v1/admin/offers'),
-        fetch('/api/v1/admin/payments'),
-        fetch('/api/v1/admin/flyers?all=true'),
-        fetch('/api/v1/contact'),
+      const [hRes, uRes, oRes, pRes, fRes, cRes, rRes] = await Promise.all([
+        adminFetch('/api/v1/hostels?includeUnapproved=true'),
+        adminFetch('/api/v1/admin/users?role=all'),
+        adminFetch('/api/v1/admin/offers'),
+        adminFetch('/api/v1/admin/payments'),
+        adminFetch('/api/v1/admin/flyers?all=true'),
+        adminFetch('/api/v1/contact'),
+        adminFetch('/api/v1/reports'),
       ]);
 
       if ([uRes.status, oRes.status, pRes.status, fRes.status, cRes.status].some(s => s === 401 || s === 403)) {
@@ -241,13 +270,14 @@ export default function AdminPanelPage() {
         return;
       }
 
-      const [hData, uData, oData, pData, fData, cData] = await Promise.all([
+      const [hData, uData, oData, pData, fData, cData, rData] = await Promise.all([
         hRes.json(),
         uRes.json(),
         oRes.json(),
         pRes.json(),
         fRes.json(),
         cRes.json(),
+        rRes.json(),
       ]);
 
       if (hData.success) {
@@ -265,6 +295,7 @@ export default function AdminPanelPage() {
       }
       if (fData.success) setFlyers(fData.flyers || []);
       if (cData.success) setContactMessages(cData.messages || []);
+      if (rData.success) setReports(rData.reports || []);
     } catch (e) {
       console.error(e);
     }
@@ -284,7 +315,7 @@ export default function AdminPanelPage() {
       setLoginError(res.error || 'Invalid admin credentials.');
       return;
     }
-    const meRes = await fetch('/api/v1/auth/me', { cache: 'no-store' });
+    const meRes = await adminFetch('/api/v1/auth/me', { cache: 'no-store' });
     const meData = await meRes.json();
     setLoginLoading(false);
     const email = String(meData?.user?.email || '').trim().toLowerCase();
@@ -309,7 +340,7 @@ export default function AdminPanelPage() {
   ) => {
     setModeratingId(hostelId);
     try {
-      const res = await fetch(`/api/v1/hostels/${hostelId}`, {
+      const res = await adminFetch(`/api/v1/hostels/${hostelId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -371,7 +402,7 @@ export default function AdminPanelPage() {
     if (!editingHostel) return;
     setEditHostelSaving(true);
     try {
-      const res = await fetch(`/api/v1/hostels/${editingHostel.id}`, {
+      const res = await adminFetch(`/api/v1/hostels/${editingHostel.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -401,7 +432,7 @@ export default function AdminPanelPage() {
     const input = prompt(`Enter new inspection fee (UGX) for ${offer.userName}:`, String(offer.accessFeeUgx));
     if (input === null) return;
     const parsed = Math.max(0, parseInt(input, 10) || 0);
-    const res = await fetch('/api/v1/admin/offers', {
+    const res = await adminFetch('/api/v1/admin/offers', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ offerId: offer.id, accessFeeUgx: parsed }),
@@ -427,7 +458,7 @@ export default function AdminPanelPage() {
     if (!attachHostel || !attachBrokerId) return;
     setAttachSaving(true);
     try {
-      const res = await fetch('/api/v1/admin/offers', {
+      const res = await adminFetch('/api/v1/admin/offers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -455,7 +486,7 @@ export default function AdminPanelPage() {
 
   const handleRemoveOffer = async (offerId: string) => {
     if (!confirm('Remove this broker offer from the hostel?')) return;
-    const res = await fetch(`/api/v1/admin/offers?id=${encodeURIComponent(offerId)}`, { method: 'DELETE' });
+    const res = await adminFetch(`/api/v1/admin/offers?id=${encodeURIComponent(offerId)}`, { method: 'DELETE' });
     const data = await res.json();
     if (data.success) {
       setOffers(prev => prev.filter(o => o.id !== offerId));
@@ -465,7 +496,7 @@ export default function AdminPanelPage() {
 
   const handleToggleUserStatus = async (u: AdminUserRow) => {
     const nextStatus = u.status === 'suspended' ? 'active' : 'suspended';
-    const res = await fetch('/api/v1/admin/users', {
+    const res = await adminFetch('/api/v1/admin/users', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -484,7 +515,7 @@ export default function AdminPanelPage() {
   };
 
   const handleToggleUserVerify = async (u: AdminUserRow) => {
-    const res = await fetch('/api/v1/admin/users', {
+    const res = await adminFetch('/api/v1/admin/users', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -544,7 +575,7 @@ export default function AdminPanelPage() {
     try {
       const method = editingFlyer ? 'PATCH' : 'POST';
       const payload = editingFlyer ? { id: editingFlyer.id, ...flyerForm } : flyerForm;
-      const res = await fetch('/api/v1/admin/flyers', {
+      const res = await adminFetch('/api/v1/admin/flyers', {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -564,7 +595,7 @@ export default function AdminPanelPage() {
 
   const handleDeleteFlyer = async (id: string) => {
     if (!confirm('Delete this flyer from Uni Market?')) return;
-    const res = await fetch(`/api/v1/admin/flyers?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    const res = await adminFetch(`/api/v1/admin/flyers?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
     const data = await res.json();
     if (data.success) {
       setFlyers(prev => prev.filter(f => f.id !== id));
@@ -573,7 +604,7 @@ export default function AdminPanelPage() {
   };
 
   const handleUpdateContactStatus = async (id: string, status: 'new' | 'read' | 'resolved') => {
-    const res = await fetch('/api/v1/contact', {
+    const res = await adminFetch('/api/v1/contact', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, status }),
@@ -594,7 +625,7 @@ export default function AdminPanelPage() {
     setMergeLoading(true);
     setMergeSuccessMsg('');
     try {
-      const res = await fetch('/api/v1/admin/duplicates/merge', {
+      const res = await adminFetch('/api/v1/admin/duplicates/merge', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -870,7 +901,13 @@ export default function AdminPanelPage() {
       items: [
         { id: 'flyers', label: 'Uni Market Flyers', icon: 'fa-solid fa-bullhorn', count: flyers.length },
         { id: 'messages', label: 'Contact Inbox', icon: 'fa-solid fa-envelope', count: contactMessages.length, badge: unreadMsgCount },
-        { id: 'reports', label: 'Moderation Reports', icon: 'fa-solid fa-flag' },
+        {
+          id: 'reports',
+          label: 'Moderation Reports',
+          icon: 'fa-solid fa-flag',
+          count: reports.length,
+          badge: reports.filter(r => r.status === 'pending').length || undefined,
+        },
       ],
     },
   ];
@@ -1992,8 +2029,86 @@ return (
 
         {/* TAB 8: REPORTS */}
         {activeTab === 'reports' && (
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm text-xs text-slate-600">
-            Moderation reports are reviewed alongside hostel approvals and user suspensions.
+          <div className="space-y-3">
+            {reports.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+                No moderation reports submitted yet.
+              </div>
+            ) : (
+              reports.map(r => (
+                <div
+                  key={r.id}
+                  className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row justify-between gap-4"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-sm text-slate-900">{r.targetName}</span>
+                      <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold uppercase">
+                        {r.targetType}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                          r.status === 'pending'
+                            ? 'bg-amber-100 text-amber-800'
+                            : r.status === 'resolved'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        {r.status}
+                      </span>
+                    </div>
+                    <div className="text-xs font-semibold text-rose-700">Reason: {r.reason}</div>
+                    {r.details && <p className="text-xs text-slate-600">{r.details}</p>}
+                    <div className="text-[11px] text-slate-400">
+                      Reported {new Date(r.createdAt).toLocaleString()}
+                      {r.reporterPhone ? ` • Reporter: ${r.reporterPhone}` : ''}
+                      {r.resolvedBy ? ` • Handled by ${r.resolvedBy}` : ''}
+                    </div>
+                  </div>
+                  <div className="flex gap-2 shrink-0 self-start">
+                    {r.status !== 'resolved' && (
+                      <button
+                        onClick={async () => {
+                          const res = await adminFetch('/api/v1/reports', {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id: r.id, status: 'resolved', actionTaken: 'Resolved by Admin' }),
+                          });
+                          const data = await res.json();
+                          if (data.success) {
+                            setReports(prev => prev.map(item => (item.id === r.id ? { ...item, status: 'resolved' } : item)));
+                            flashMsg(`Report on ${r.targetName} marked as resolved.`);
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                      >
+                        Resolve
+                      </button>
+                    )}
+                    {r.status !== 'dismissed' && (
+                      <button
+                        onClick={async () => {
+                          const res = await adminFetch('/api/v1/reports', {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id: r.id, status: 'dismissed', actionTaken: 'Dismissed by Admin' }),
+                          });
+                          const data = await res.json();
+                          if (data.success) {
+                            setReports(prev => prev.map(item => (item.id === r.id ? { ...item, status: 'dismissed' } : item)));
+                            flashMsg(`Report on ${r.targetName} dismissed.`);
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold"
+                      >
+                        Dismiss
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         )}
         </main>
@@ -2302,19 +2417,29 @@ return (
                       type="file"
                       accept="image/*"
                       className="hidden"
-                      onChange={e => {
+                      onChange={async e => {
                         const file = e.target.files?.[0];
                         if (!file) return;
-                        const reader = new FileReader();
-                        reader.onload = () => {
-                          if (typeof reader.result === 'string') {
+                        try {
+                          const fd = new FormData();
+                          fd.append('file', file);
+                          const upRes = await adminFetch('/api/v1/upload', { method: 'POST', body: fd });
+                          const upData = await upRes.json();
+                          if (upData.success && upData.url) {
                             setEditPhotos(prev => [
                               ...prev,
-                              { url: reader.result as string, isCover: prev.length === 0, mediaType: 'image' },
+                              {
+                                url: upData.url,
+                                isCover: prev.length === 0,
+                                mediaType: upData.mediaType === 'video' ? 'video' : 'image',
+                              },
                             ]);
+                          } else {
+                            alert(upData.error || 'Upload failed');
                           }
-                        };
-                        reader.readAsDataURL(file);
+                        } catch (err: any) {
+                          alert(err?.message || 'Upload failed');
+                        }
                       }}
                     />
                   </label>

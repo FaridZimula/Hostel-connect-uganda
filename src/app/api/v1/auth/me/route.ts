@@ -1,27 +1,15 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { jwtVerify } from 'jose';
 import { prisma } from '@/lib/prisma';
-
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'hc_ug_secret_9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c'
-);
+import { getSessionUser } from '@/lib/auth-server';
 
 export async function GET() {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get('hc_session')?.value;
-    if (!token) {
+    const sessionUser = await getSessionUser();
+    if (!sessionUser || sessionUser.status === 'suspended') {
       return NextResponse.json({ success: false, user: null });
     }
 
-    const { payload } = await jwtVerify(token, JWT_SECRET);
-    const userId = payload.sub;
-    if (!userId) {
-      return NextResponse.json({ success: false, user: null });
-    }
-
-    const dbUser = await prisma.user.findUnique({ where: { id: userId } });
+    const dbUser = await prisma.user.findUnique({ where: { id: sessionUser.id } });
     if (!dbUser || dbUser.status === 'suspended') {
       return NextResponse.json({ success: false, user: null });
     }

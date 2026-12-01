@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { jwtVerify, SignJWT } from 'jose';
 import { prisma } from '@/lib/prisma';
 
@@ -59,7 +59,14 @@ export interface SessionUser {
 export async function getSessionUser(): Promise<SessionUser | null> {
   try {
     const cookieStore = await cookies();
-    const token = cookieStore.get(COOKIE_NAME)?.value;
+    let token = cookieStore.get(COOKIE_NAME)?.value;
+    if (!token) {
+      const hdrs = await headers();
+      const authHeader = hdrs.get('authorization') || hdrs.get('Authorization');
+      if (authHeader?.startsWith('Bearer ')) {
+        token = authHeader.slice(7).trim();
+      }
+    }
     if (!token) return null;
 
     const { payload } = await jwtVerify(token, getJwtSecret());

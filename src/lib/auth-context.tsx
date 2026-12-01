@@ -185,6 +185,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       const data = await res.json();
       if (data.success && data.user) {
+        if (data.token) {
+          try {
+            localStorage.setItem('hc_auth_token', data.token);
+          } catch {}
+        }
         saveUser(data.user);
         persistProfileOverride(data.user);
         return { success: true };
@@ -285,6 +290,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = () => {
     saveUser(null);
+    try {
+      localStorage.removeItem('hc_auth_token');
+    } catch {}
     fetch('/api/v1/auth/me', { method: 'DELETE' }).catch(() => {});
   };
 

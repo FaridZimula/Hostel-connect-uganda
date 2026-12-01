@@ -74,7 +74,7 @@ export async function POST(request: Request) {
       };
 
       const token = await signSessionToken(user.id, user.role);
-      const res = NextResponse.json({ success: true, user });
+      const res = NextResponse.json({ success: true, user, token });
       attachSessionCookie(res, token);
       return res;
     }

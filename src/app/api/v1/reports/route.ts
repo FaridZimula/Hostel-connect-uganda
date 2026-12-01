@@ -2,14 +2,32 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getDatabase } from '@/lib/data-store';
 import { ensurePostgresHydrated } from '@/lib/pg-sync';
+import { requireAdmin } from '@/lib/auth-server';
 import { Report } from '@/types';
 
 export async function GET() {
-  await ensurePostgresHydrated();
-  const db = getDatabase();
+  const auth = await requireAdmin();
+  if (auth.errorResponse) return auth.errorResponse;
+
+  const reports = await prisma.report.findMany({
+    orderBy: { createdAt: 'desc' },
+  });
   return NextResponse.json({
     success: true,
-    reports: db.reports,
+    reports: reports.map(r => ({
+      id: r.id,
+      reporterId: r.reporterId,
+      reporterPhone: r.reporterPhone ?? undefined,
+      targetType: r.targetType,
+      targetId: r.targetId,
+      targetName: r.targetName,
+      reason: r.reason,
+      details: r.details ?? undefined,
+      status: r.status,
+      resolvedBy: r.resolvedBy ?? undefined,
+      actionTaken: r.actionTaken ?? undefined,
+      createdAt: r.createdAt.toISOString(),
+    })),
   });
 }
 
@@ -72,6 +90,46 @@ export async function POST(request: Request) {
   } catch (err: any) {
     return NextResponse.json(
       { success: false, error: err?.message || 'Failed to submit report' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+
+    const body = await request.json();
+    const { id, status, actionTaken } = body;
+    if (!id || !['pending', 'resolved', 'dismissed'].includes(status)) {
+      return NextResponse.json(
+        { success: false, error: 'Valid report id and status are required' },
+        { status: 400 }
+      );
+    }
+
+    const updated = await prisma.report.update({
+      where: { id },
+      data: {
+        status,
+        resolvedBy: auth.user.name,
+        actionTaken: typeof actionTaken === 'string' && actionTaken.trim() ? actionTaken.trim() : null,
+      },
+    });
+
+    const db = getDatabase();
+    const mem = db.reports.find(r => r.id === id);
+    if (mem) {
+      mem.status = status;
+      mem.resolvedBy = auth.user.name;
+      if (updated.actionTaken) mem.actionTaken = updated.actionTaken;
+    }
+
+    return NextResponse.json({ success: true, report: updated });
+  } catch (err: any) {
+    return NextResponse.json(
+      { success: false, error: err?.message || 'Failed to update report' },
       { status: 500 }
     );
   }
