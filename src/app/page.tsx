@@ -82,11 +82,14 @@ export default function HomePage() {
     } else if (authErr) {
       const errMap: Record<string, string> = {
         account_suspended: 'Your account has been temporarily suspended by an administrator.',
-        google_not_configured: 'Google Sign-In is not configured yet in .env.',
+        google_not_configured: 'Google Sign-In is not configured yet in environment variables.',
         google_cancelled: 'Google Sign-In was cancelled.',
+        token_exchange_failed: 'Google token exchange failed (check GOOGLE_CLIENT_SECRET & GOOGLE_REDIRECT_URI in Vercel).',
+        invalid_state: 'Google Sign-In session expired. Please try again.',
+        oauth_failed: 'Database or OAuth error during sign-in. Check DATABASE_URL in Vercel.',
       };
-      setToastMessage(errMap[authErr] || 'Google Sign-In failed. Please try again.');
-      setTimeout(() => setToastMessage(null), 5000);
+      setToastMessage(errMap[authErr] || `Google Sign-In failed (${authErr}). Please try again.`);
+      setTimeout(() => setToastMessage(null), 7000);
       window.history.replaceState({}, '', window.location.pathname);
     }
   }, []);

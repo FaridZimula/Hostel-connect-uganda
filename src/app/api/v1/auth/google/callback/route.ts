@@ -81,8 +81,6 @@ export async function GET(request: Request) {
       return NextResponse.redirect(new URL('/?auth_error=no_email', url.origin));
     }
 
-    await ensurePostgresHydrated();
-
     const normalizedEmail = profile.email.trim().toLowerCase();
     const isPrimaryAdmin = normalizedEmail === PRIMARY_ADMIN_EMAIL;
     const isAllowedAdmin = isAuthorizedAdminEmail(normalizedEmail);
@@ -155,14 +153,13 @@ export async function GET(request: Request) {
         createdAt: dbUser.createdAt.toISOString(),
       };
       db.users.push(mapped);
-      await syncUserToPostgres(mapped);
     }
 
     // 4. Issue hc_session JWT cookie
     const token = await signSessionToken(dbUser.id, dbUser.role);
 
     let destination = '/?auth=google_success';
-    if (dbUser.role === 'admin') destination = '/admin';
+    if (isAllowedAdmin || dbUser.role === 'admin') destination = '/admin';
     else if (dbUser.role === 'broker' || dbUser.role === 'custodian') destination = '/seller';
 
     const res = NextResponse.redirect(new URL(destination, url.origin));

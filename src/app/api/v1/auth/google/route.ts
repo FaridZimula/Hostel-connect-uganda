@@ -41,6 +41,7 @@ export async function GET(request: Request) {
   res.cookies.set('hc_oauth_state', state, {
     httpOnly: true,
     sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
     path: '/',
     maxAge: 600,
   });
