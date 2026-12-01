@@ -71,6 +71,24 @@ export default function HomePage() {
         setShortlist(JSON.parse(saved));
       } catch (e) {}
     }
+
+    const params = new URLSearchParams(window.location.search);
+    const authOk = params.get('auth');
+    const authErr = params.get('auth_error');
+    if (authOk === 'google_success') {
+      setToastMessage('Signed in with Google! Welcome to Hostel Connect Uganda.');
+      setTimeout(() => setToastMessage(null), 4000);
+      window.history.replaceState({}, '', window.location.pathname);
+    } else if (authErr) {
+      const errMap: Record<string, string> = {
+        account_suspended: 'Your account has been temporarily suspended by an administrator.',
+        google_not_configured: 'Google Sign-In is not configured yet in .env.',
+        google_cancelled: 'Google Sign-In was cancelled.',
+      };
+      setToastMessage(errMap[authErr] || 'Google Sign-In failed. Please try again.');
+      setTimeout(() => setToastMessage(null), 5000);
+      window.history.replaceState({}, '', window.location.pathname);
+    }
   }, []);
 
   const handleToggleShortlist = (hostel: Hostel) => {
