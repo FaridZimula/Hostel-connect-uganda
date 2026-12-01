@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireAdmin } from '@/lib/auth-server';
 
 // GET /api/v1/contact - List contact messages (for Admin Panel)
 export async function GET() {
   try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+
     const messages = await prisma.contactMessage.findMany({
       orderBy: { createdAt: 'desc' },
     });
@@ -61,6 +65,9 @@ export async function POST(request: Request) {
 // PATCH /api/v1/contact - Update contact message status (admin)
 export async function PATCH(request: Request) {
   try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+
     const body = await request.json();
     const { id, status } = body;
     if (!id || !['new', 'read', 'resolved'].includes(status)) {

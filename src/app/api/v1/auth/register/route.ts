@@ -1,13 +1,10 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { SignJWT } from 'jose';
+import { prisma } from '@/lib/prisma';
 import { ensurePostgresHydrated, syncUserToPostgres } from '@/lib/pg-sync';
 import { getDatabase } from '@/lib/data-store';
+import { attachSessionCookie, signSessionToken } from '@/lib/auth-server';
 import { User, UserRole } from '@/types';
-
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'hc_ug_secret_9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c'
-);
 
 export async function POST(request: Request) {
   try {
@@ -23,8 +20,22 @@ export async function POST(request: Request) {
         ? data.phoneOrEmail.trim()
         : `+256700${Date.now().toString().slice(-6)}`);
 
-    const validRoles: UserRole[] = ['student', 'broker', 'custodian', 'admin'];
+    // Public registration never allows self-assigning 'admin'
+    const validRoles: UserRole[] = ['student', 'broker', 'custodian'];
     const role: UserRole = validRoles.includes(data.role) ? data.role : 'student';
+
+    if (emailVal) {
+      const existingByEmail = await prisma.user.findFirst({
+        where: { email: { equals: emailVal, mode: 'insensitive' } },
+      });
+      if (existingByEmail) {
+        return NextResponse.json(
+          { success: false, error: 'An account with this email already exists. Please sign in.' },
+          { status: 409 }
+        );
+      }
+    }
+
     const passwordHash = data.password ? await bcrypt.hash(String(data.password), 10) : undefined;
 
     const newUser: User = {
@@ -46,19 +57,9 @@ export async function POST(request: Request) {
     db.users.push(newUser);
     await syncUserToPostgres(newUser, passwordHash);
 
-    const token = await new SignJWT({ sub: newUser.id, role: newUser.role })
-      .setProtectedHeader({ alg: 'HS256' })
-      .setIssuedAt()
-      .setExpirationTime('30d')
-      .sign(JWT_SECRET);
-
+    const token = await signSessionToken(newUser.id, newUser.role);
     const res = NextResponse.json({ success: true, user: newUser });
-    res.cookies.set('hc_session', token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 30 * 24 * 60 * 60,
-    });
+    attachSessionCookie(res, token);
     return res;
   } catch (err: any) {
     return NextResponse.json(

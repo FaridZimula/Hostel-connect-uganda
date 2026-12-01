@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireAdmin } from '@/lib/auth-server';
 
 // GET /api/v1/admin/payments - Track all payment transactions, revenue & status breakdown
 export async function GET() {
   try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+
     const payments = await prisma.paymentTransaction.findMany({
       include: {
         user: {

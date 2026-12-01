@@ -100,6 +100,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const switchRole = (role: UserRole) => {
+    if (role === 'admin') {
+      // Admin access requires real authentication via /api/v1/auth/login or Google OAuth
+      return;
+    }
     const target = INITIAL_USERS.find(u => u.role === role);
     if (target) {
       const override = getSavedProfileOverride(target.id);

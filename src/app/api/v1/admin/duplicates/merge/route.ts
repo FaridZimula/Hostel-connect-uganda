@@ -7,15 +7,19 @@ import {
   syncHostelToPostgres,
 } from '@/lib/pg-sync';
 import { prisma } from '@/lib/prisma';
+import { requireAdmin } from '@/lib/auth-server';
 import { AuditLog } from '@/types';
 
 // POST /api/v1/admin/duplicates/merge
 // FR-10.4: Merge two hostels: keeps primaryHostelId, re-points offers, reviews, leads, and photos from duplicateHostelId, then deletes duplicate
 export async function POST(request: Request) {
   try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+
     await ensurePostgresHydrated();
     const body = await request.json();
-    const { primaryHostelId, duplicateHostelId, adminId, reason } = body;
+    const { primaryHostelId, duplicateHostelId, reason } = body;
 
     if (!primaryHostelId || !duplicateHostelId || primaryHostelId === duplicateHostelId) {
       return NextResponse.json(
@@ -82,8 +86,8 @@ export async function POST(request: Request) {
     // 6. Record Audit Log (FR-10.4)
     const audit: AuditLog = {
       id: `aud_merge_${Date.now()}`,
-      actorId: adminId || 'usr_admin_1',
-      actorName: 'Admin',
+      actorId: auth.user.id,
+      actorName: auth.user.name,
       action: 'HOSTEL_DUPLICATE_MERGED',
       entity: 'hostel',
       entityId: primaryHostelId,

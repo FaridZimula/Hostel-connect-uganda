@@ -134,10 +134,10 @@ export default function UniMarketCarousel() {
   const [flyers, setFlyers] = useState<BusinessFlyer[]>(DEFAULT_FLYERS);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Load live Uni Market flyers from PostgreSQL API (with localStorage/default fallback)
+  // Load live Uni Market flyers from public API (with localStorage/default fallback)
   useEffect(() => {
     let mounted = true;
-    fetch('/api/v1/admin/flyers')
+    fetch('/api/v1/uni-market')
       .then(res => res.json())
       .then(data => {
         if (!mounted) return;

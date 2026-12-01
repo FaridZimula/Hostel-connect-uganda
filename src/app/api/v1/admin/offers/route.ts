@@ -2,11 +2,14 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { ensurePostgresHydrated, syncOfferToPostgres } from '@/lib/pg-sync';
 import { getDatabase } from '@/lib/data-store';
+import { requireAdmin } from '@/lib/auth-server';
 import { Offer } from '@/types';
 
 // GET /api/v1/admin/offers - List all offers with hostel and broker/custodian info
 export async function GET(request: Request) {
   try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     await ensurePostgresHydrated();
     const { searchParams } = new URL(request.url);
     const hostelId = searchParams.get('hostelId');
@@ -32,6 +35,8 @@ export async function GET(request: Request) {
 // POST /api/v1/admin/offers - Attach any hostel to any broker/custodian at any fee
 export async function POST(request: Request) {
   try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     await ensurePostgresHydrated();
     const body = await request.json();
     const {
@@ -41,7 +46,6 @@ export async function POST(request: Request) {
       isAuthorised = true,
       notes,
       residentType = 'student',
-      adminId,
     } = body;
 
     if (!hostelId || !userId) {
@@ -130,8 +134,8 @@ export async function POST(request: Request) {
     await prisma.auditLog.create({
       data: {
         id: `aud_off_${Date.now()}`,
-        actorId: adminId || 'usr_admin_1',
-        actorName: 'Admin',
+        actorId: auth.user.id,
+        actorName: auth.user.name,
         action: 'ADMIN_ATTACH_BROKER_OFFER',
         entity: 'offer',
         entityId: offerObj.id,
@@ -155,6 +159,8 @@ export async function POST(request: Request) {
 // PATCH /api/v1/admin/offers - Update offer fee, status, or authorisation
 export async function PATCH(request: Request) {
   try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     await ensurePostgresHydrated();
     const body = await request.json();
     const { offerId, accessFeeUgx, status, isAuthorised } = body;
@@ -199,6 +205,8 @@ export async function PATCH(request: Request) {
 // DELETE /api/v1/admin/offers?id=...
 export async function DELETE(request: Request) {
   try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     await ensurePostgresHydrated();
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');

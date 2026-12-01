@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/data-store';
 import { normalizeHostelName } from '@/lib/duplicate-detector';
 import { prisma } from '@/lib/prisma';
+import { requireAuth } from '@/lib/auth-server';
 import {
   ensurePostgresHydrated,
   syncHostelToPostgres,
@@ -63,6 +64,11 @@ export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireAuth();
+  if (auth.errorResponse) return auth.errorResponse;
+  const sessionUser = auth.user;
+  const isAdmin = sessionUser.role === 'admin';
+
   await ensurePostgresHydrated();
   const { id } = await params;
   const body = await request.json();
@@ -83,23 +89,22 @@ export async function PUT(
     approvalStatus,
     status,
     accessFeeUgx,
-    userId,
-    userRole,
     userName,
     userPhone,
     userAvatarUrl
   } = body;
 
-  const db = getDatabase();
-  if (userId && userRole !== 'admin') {
-    const actor = db.users.find(u => u.id === userId);
-    if (actor?.status === 'suspended') {
-      return NextResponse.json(
-        { success: false, error: 'Your account is temporarily suspended and cannot modify listings.' },
-        { status: 403 }
-      );
-    }
+  if ((approvalStatus !== undefined || status !== undefined) && !isAdmin) {
+    return NextResponse.json(
+      { success: false, error: 'Only admins can moderate hostel approval or status.' },
+      { status: 403 }
+    );
   }
+
+  const userId = sessionUser.id;
+  const userRole = sessionUser.role;
+
+  const db = getDatabase();
   const hostel = db.hostels.find(h => h.id === id);
   if (!hostel) {
     return NextResponse.json({ success: false, error: 'Hostel not found' }, { status: 404 });
@@ -130,14 +135,14 @@ export async function PUT(
   }
 
   // Admin-only approval & listing status moderation
-  if (userRole === 'admin') {
+  if (isAdmin) {
     if (approvalStatus === 'approved' || approvalStatus === 'rejected' || approvalStatus === 'pending') {
       const previousApproval = hostel.approvalStatus || 'approved';
       hostel.approvalStatus = approvalStatus;
       db.auditLogs.push({
         id: `aud_approval_${Date.now()}`,
-        actorId: userId || 'usr_admin_1',
-        actorName: 'Admin',
+        actorId: sessionUser.id,
+        actorName: sessionUser.name,
         action: `HOSTEL_APPROVAL_${approvalStatus.toUpperCase()}`,
         entity: 'hostel',
         entityId: id,
@@ -151,8 +156,8 @@ export async function PUT(
       hostel.status = status;
       db.auditLogs.push({
         id: `aud_status_${Date.now()}`,
-        actorId: userId || 'usr_admin_1',
-        actorName: 'Admin',
+        actorId: sessionUser.id,
+        actorName: sessionUser.name,
         action: `HOSTEL_STATUS_${status.toUpperCase()}`,
         entity: 'hostel',
         entityId: id,

@@ -2,10 +2,13 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { ensurePostgresHydrated, syncUserToPostgres } from '@/lib/pg-sync';
 import { getDatabase } from '@/lib/data-store';
+import { requireAdmin } from '@/lib/auth-server';
 
 // GET /api/v1/admin/users?role=broker|custodian|student|admin
 export async function GET(request: Request) {
   try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     await ensurePostgresHydrated();
     const { searchParams } = new URL(request.url);
     const role = searchParams.get('role');
@@ -78,9 +81,11 @@ export async function GET(request: Request) {
 // PATCH /api/v1/admin/users - Suspend, unsuspend, verify, or change role
 export async function PATCH(request: Request) {
   try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     await ensurePostgresHydrated();
     const body = await request.json();
-    const { userId, status, isVerified, role, adminId } = body;
+    const { userId, status, isVerified, role } = body;
 
     if (!userId) {
       return NextResponse.json({ success: false, error: 'userId is required' }, { status: 400 });
@@ -139,8 +144,8 @@ export async function PATCH(request: Request) {
     await prisma.auditLog.create({
       data: {
         id: `aud_usr_${Date.now()}`,
-        actorId: adminId || 'usr_admin_1',
-        actorName: 'Admin',
+        actorId: auth.user.id,
+        actorName: auth.user.name,
         action: status ? `USER_STATUS_${status.toUpperCase()}` : 'USER_UPDATED',
         entity: 'user',
         entityId: userId,

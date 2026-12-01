@@ -1,14 +1,10 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { SignJWT } from 'jose';
 import { prisma } from '@/lib/prisma';
 import { ensurePostgresHydrated, syncUserToPostgres } from '@/lib/pg-sync';
 import { getDatabase } from '@/lib/data-store';
+import { attachSessionCookie, signSessionToken } from '@/lib/auth-server';
 import { User } from '@/types';
-
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'hc_ug_secret_9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c'
-);
 
 export async function POST(request: Request) {
   try {
@@ -43,10 +39,15 @@ export async function POST(request: Request) {
         );
       }
 
-      if (password && dbUser.passwordHash) {
+      if (dbUser.passwordHash) {
+        if (!password || typeof password !== 'string') {
+          return NextResponse.json(
+            { success: false, error: 'Please enter your password to sign in.' },
+            { status: 401 }
+          );
+        }
         const valid = await bcrypt.compare(password, dbUser.passwordHash);
-        // Allow default seeded demo login if password not set or matching
-        if (!valid && password !== 'password123') {
+        if (!valid) {
           return NextResponse.json(
             { success: false, error: 'Invalid password for this account' },
             { status: 401 }
@@ -72,19 +73,9 @@ export async function POST(request: Request) {
         createdAt: dbUser.createdAt.toISOString(),
       };
 
-      const token = await new SignJWT({ sub: user.id, role: user.role })
-        .setProtectedHeader({ alg: 'HS256' })
-        .setIssuedAt()
-        .setExpirationTime('30d')
-        .sign(JWT_SECRET);
-
+      const token = await signSessionToken(user.id, user.role);
       const res = NextResponse.json({ success: true, user });
-      res.cookies.set('hc_session', token, {
-        httpOnly: true,
-        sameSite: 'lax',
-        path: '/',
-        maxAge: 30 * 24 * 60 * 60,
-      });
+      attachSessionCookie(res, token);
       return res;
     }
 
@@ -107,19 +98,9 @@ export async function POST(request: Request) {
     db.users.push(newUser);
     await syncUserToPostgres(newUser, passwordHash);
 
-    const token = await new SignJWT({ sub: newUser.id, role: newUser.role })
-      .setProtectedHeader({ alg: 'HS256' })
-      .setIssuedAt()
-      .setExpirationTime('30d')
-      .sign(JWT_SECRET);
-
+    const token = await signSessionToken(newUser.id, newUser.role);
     const res = NextResponse.json({ success: true, user: newUser });
-    res.cookies.set('hc_session', token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 30 * 24 * 60 * 60,
-    });
+    attachSessionCookie(res, token);
     return res;
   } catch (err: any) {
     return NextResponse.json(

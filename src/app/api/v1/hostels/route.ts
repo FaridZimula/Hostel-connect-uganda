@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/data-store';
 import { checkForDuplicates, normalizeHostelName } from '@/lib/duplicate-detector';
 import { isDoubleRoomType, matchesIndividualRoomType, matchesRoomTypeFilter } from '@/lib/utils';
+import { requireAuth } from '@/lib/auth-server';
 import {
   ensurePostgresHydrated,
   syncAuditLogToPostgres,
@@ -120,6 +121,9 @@ export async function GET(request: Request) {
 // Add new hostel with Section 5 Duplicate Prevention
 export async function POST(request: Request) {
   try {
+    const auth = await requireAuth();
+    if (auth.errorResponse) return auth.errorResponse;
+
     await ensurePostgresHydrated();
     const body = await request.json();
     const {
@@ -136,8 +140,6 @@ export async function POST(request: Request) {
       amenities,
       photos,
       rooms,
-      sellerId,
-      sellerRole,
       sellerName,
       sellerAvatarUrl,
       contactPhone,
@@ -147,18 +149,16 @@ export async function POST(request: Request) {
       duplicateBypassReason = ''
     } = body;
 
-    const db = getDatabase();
-
-    // Block suspended brokers/custodians from uploading hostels
-    if (sellerId) {
-      const sellerUser = db.users.find(u => u.id === sellerId);
-      if (sellerUser?.status === 'suspended') {
-        return NextResponse.json(
-          { success: false, error: 'Your account is temporarily suspended and cannot upload hostels.' },
-          { status: 403 }
-        );
-      }
+    const sellerId = auth.user.id;
+    const sellerRole = auth.user.role;
+    if (sellerRole === 'student') {
+      return NextResponse.json(
+        { success: false, error: 'Only brokers, custodians, or admins can upload hostels.' },
+        { status: 403 }
+      );
     }
+
+    const db = getDatabase();
 
     // Check duplicate unless forceCreate is true with a bypass reason
     if (!forceCreate) {
@@ -268,7 +268,7 @@ export async function POST(request: Request) {
       hostelId: newHostelId,
       userId: sellerId,
       userName: resolvedUserName,
-      userRole: sellerRole,
+      userRole: (sellerRole === 'custodian' ? 'custodian' : 'broker') as 'custodian' | 'broker',
       isVerified: true,
       isAuthorised: sellerRole === 'custodian',
       accessFeeUgx: sellerRole === 'broker' ? (parseInt(accessFeeUgx) || 0) : 0,

@@ -84,9 +84,17 @@ interface ContactMsgRow {
 }
 
 export default function AdminPanelPage() {
-  const { currentUser, switchRole } = useAuth();
+  const { currentUser, loginWithCredentials, loginWithGoogle, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>('kpis');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Server-verified Admin Session Gate
+  const [authChecking, setAuthChecking] = useState(true);
+  const [isServerAdmin, setIsServerAdmin] = useState(false);
+  const [loginIdentifier, setLoginIdentifier] = useState('admin@hostelconnect.ug');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
 
   // Core data states
   const [hostels, setHostels] = useState<Hostel[]>([]);
@@ -181,11 +189,23 @@ export default function AdminPanelPage() {
   const [mergeLoading, setMergeLoading] = useState(false);
   const [mergeSuccessMsg, setMergeSuccessMsg] = useState('');
 
-  useEffect(() => {
-    if (currentUser?.role !== 'admin') {
-      switchRole('admin');
+  const verifyAdminSession = async () => {
+    setAuthChecking(true);
+    try {
+      const res = await fetch('/api/v1/auth/me', { cache: 'no-store' });
+      const data = await res.json();
+      if (data?.success && data.user?.role === 'admin' && data.user?.status !== 'suspended') {
+        setIsServerAdmin(true);
+        await loadData();
+      } else {
+        setIsServerAdmin(false);
+      }
+    } catch {
+      setIsServerAdmin(false);
+    } finally {
+      setAuthChecking(false);
     }
-  }, [currentUser]);
+  };
 
   const loadData = async () => {
     try {
@@ -197,6 +217,11 @@ export default function AdminPanelPage() {
         fetch('/api/v1/admin/flyers?all=true'),
         fetch('/api/v1/contact'),
       ]);
+
+      if ([uRes.status, oRes.status, pRes.status, fRes.status, cRes.status].some(s => s === 401 || s === 403)) {
+        setIsServerAdmin(false);
+        return;
+      }
 
       const [hData, uData, oData, pData, fData, cData] = await Promise.all([
         hRes.json(),
@@ -228,8 +253,30 @@ export default function AdminPanelPage() {
   };
 
   useEffect(() => {
-    loadData();
-  }, []);
+    verifyAdminSession();
+  }, [currentUser?.id, currentUser?.role]);
+
+  const handleAdminSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError('');
+    setLoginLoading(true);
+    const res = await loginWithCredentials(loginIdentifier, loginPassword);
+    if (!res.success) {
+      setLoginLoading(false);
+      setLoginError(res.error || 'Invalid admin credentials.');
+      return;
+    }
+    const meRes = await fetch('/api/v1/auth/me', { cache: 'no-store' });
+    const meData = await meRes.json();
+    setLoginLoading(false);
+    if (meData?.success && meData.user?.role === 'admin') {
+      setIsServerAdmin(true);
+      await loadData();
+    } else {
+      setLoginError('This account does not have Admin permissions.');
+      logout();
+    }
+  };
 
   const flashMsg = (msg: string) => {
     setAdminActionMsg(msg);
@@ -822,7 +869,7 @@ export default function AdminPanelPage() {
           <div className="space-y-1">
             {section.items.map(item => {
               const isActive = activeTab === item.id;
-              return (
+return (
                 <div key={item.id} className="space-y-1">
                   <button
                     onClick={() => {
@@ -864,7 +911,7 @@ export default function AdminPanelPage() {
                           sub.children &&
                           sub.children.length > 0 &&
                           (sub.isActive || sub.children.some(ch => ch.isActive));
-                        return (
+return (
                           <div key={sub.key} className="space-y-0.5">
                             <button
                               onClick={() => {
@@ -919,6 +966,102 @@ export default function AdminPanelPage() {
       ))}
     </div>
   );
+
+  if (authChecking) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#f8faff]">
+        <Navbar />
+        <div className="flex-1 flex items-center justify-center p-6">
+          <div className="text-center space-y-3">
+            <div className="w-10 h-10 border-4 border-[#0f3a98] border-t-transparent rounded-full animate-spin mx-auto" />
+            <p className="text-xs font-medium text-slate-500">Verifying admin session...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isServerAdmin) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#f8faff]">
+        <Navbar />
+        <div className="flex-1 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-xl max-w-md w-full p-6 sm:p-8 space-y-5">
+            <div className="text-center space-y-2">
+              <div className="w-14 h-14 rounded-2xl bg-slate-900 text-amber-400 flex items-center justify-center text-2xl mx-auto shadow-md">
+                <FaIcon icon="fa-solid fa-shield-halved" />
+              </div>
+              <h1 className="text-xl font-bold text-[#0f3a98]">Admin Sign In Required</h1>
+              <p className="text-xs text-slate-500">
+                Sign in with a verified Administrator account to manage hostels, brokers, users, payments, and Uni Market flyers.
+              </p>
+            </div>
+
+            {loginError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+                <FaIcon icon="fa-solid fa-triangle-exclamation" className="shrink-0" />
+                <span>{loginError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleAdminSignIn} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Admin Email or Phone</label>
+                <input
+                  type="text"
+                  required
+                  value={loginIdentifier}
+                  onChange={e => setLoginIdentifier(e.target.value)}
+                  placeholder="admin@hostelconnect.ug"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-[#0f3a98]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
+                <input
+                  type="password"
+                  required
+                  value={loginPassword}
+                  onChange={e => setLoginPassword(e.target.value)}
+                  placeholder="Enter your admin password"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-[#0f3a98]"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={loginLoading}
+                className="w-full py-2.5 rounded-xl bg-[#0f3a98] hover:bg-[#0a2666] disabled:opacity-60 text-white text-xs font-semibold shadow-sm transition"
+              >
+                {loginLoading ? 'Signing in...' : 'Sign In to Admin Panel'}
+              </button>
+            </form>
+
+            <div className="relative py-1">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-slate-200" />
+              </div>
+              <div className="relative flex justify-center text-[11px]">
+                <span className="bg-white px-2 text-slate-400">or</span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={async () => {
+                setLoginError('');
+                const res = await loginWithGoogle();
+                if (!res.success && res.error) setLoginError(res.error);
+              }}
+              className="w-full py-2.5 rounded-xl border border-slate-300 hover:border-[#0f3a98] bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center justify-center gap-2 transition"
+            >
+              <FaIcon icon="fa-brands fa-google" className="text-rose-500" />
+              <span>Continue with Google</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#f8faff]">
@@ -1045,7 +1188,7 @@ export default function AdminPanelPage() {
             if (hostelCategoryFilter === 'just_for_you') return h.status !== 'claimed';
             if (hostelCategoryFilter === 'custodians') return h.status === 'claimed';
             if (hostelCategoryFilter === 'pending') {
-              return (h.approvalStatus || 'approved') !== 'approved' || h.status === 'unclaimed';
+return (h.approvalStatus || 'approved') !== 'approved' || h.status === 'unclaimed';
             }
             return true;
           });
@@ -1056,7 +1199,7 @@ export default function AdminPanelPage() {
             return acc;
           }, {});
 
-          return (
+return (
             <div className="space-y-6">
               {Object.entries(groupedByCampus).map(([campusName, campusHostels]) => (
                 <section key={campusName} className="space-y-3">
@@ -1082,7 +1225,7 @@ export default function AdminPanelPage() {
                           ? Math.min(...h.rooms.map(r => r.rentUgx))
                           : null;
 
-                      return (
+return (
                         <div key={h.id} className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
                           <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                             <div className="flex flex-col sm:flex-row gap-4 flex-1 min-w-0">
@@ -1237,7 +1380,7 @@ export default function AdminPanelPage() {
             return isPending || isRejected || isUnclaimed;
           });
 
-          return (
+return (
             <div className="space-y-5">
               {/* Filter Pills Header */}
               <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
@@ -1294,7 +1437,7 @@ export default function AdminPanelPage() {
                         ? Math.min(...h.rooms.map(r => r.rentUgx))
                         : null;
 
-                    return (
+return (
                       <div
                         key={h.id}
                         className={`bg-white rounded-2xl border p-4 sm:p-5 shadow-sm transition ${
@@ -1452,7 +1595,7 @@ export default function AdminPanelPage() {
                   .slice(0, 2)
                   .join('')
                   .toUpperCase();
-                return (
+return (
                   <div key={u.id} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-4">
                     <div className="flex items-start gap-3.5">
                       {/* Profile Picture / Initials Avatar */}

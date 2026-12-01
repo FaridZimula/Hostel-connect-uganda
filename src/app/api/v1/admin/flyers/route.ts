@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireAdmin } from '@/lib/auth-server';
 
 const DEFAULT_SEED_FLYERS = [
   {
@@ -89,6 +90,8 @@ async function ensureSeededFlyers() {
 // GET /api/v1/admin/flyers?all=true
 export async function GET(request: Request) {
   try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     await ensureSeededFlyers();
     const { searchParams } = new URL(request.url);
     const includeInactive = searchParams.get('all') === 'true';
@@ -110,6 +113,8 @@ export async function GET(request: Request) {
 // POST /api/v1/admin/flyers - Create a new Uni Market flyer
 export async function POST(request: Request) {
   try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     const body = await request.json();
     const {
       businessName,
@@ -163,6 +168,8 @@ export async function POST(request: Request) {
 // PATCH /api/v1/admin/flyers - Edit an existing Uni Market flyer
 export async function PATCH(request: Request) {
   try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     const body = await request.json();
     const { id, ...fields } = body;
     if (!id) {
@@ -207,6 +214,8 @@ export async function PATCH(request: Request) {
 // DELETE /api/v1/admin/flyers?id=...
 export async function DELETE(request: Request) {
   try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
     if (!id) {

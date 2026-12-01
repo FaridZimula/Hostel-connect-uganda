@@ -1,14 +1,10 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { SignJWT } from 'jose';
 import { prisma } from '@/lib/prisma';
 import { ensurePostgresHydrated, syncUserToPostgres } from '@/lib/pg-sync';
 import { getDatabase } from '@/lib/data-store';
+import { attachSessionCookie, signSessionToken } from '@/lib/auth-server';
 import { User } from '@/types';
-
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'hc_ug_secret_9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c'
-);
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -146,11 +142,7 @@ export async function GET(request: Request) {
     }
 
     // 4. Issue hc_session JWT cookie
-    const token = await new SignJWT({ sub: dbUser.id, role: dbUser.role })
-      .setProtectedHeader({ alg: 'HS256' })
-      .setIssuedAt()
-      .setExpirationTime('30d')
-      .sign(JWT_SECRET);
+    const token = await signSessionToken(dbUser.id, dbUser.role);
 
     let destination = '/?auth=google_success';
     if (dbUser.role === 'admin') destination = '/admin';
@@ -158,12 +150,7 @@ export async function GET(request: Request) {
 
     const res = NextResponse.redirect(new URL(destination, url.origin));
     res.cookies.delete('hc_oauth_state');
-    res.cookies.set('hc_session', token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 30 * 24 * 60 * 60,
-    });
+    attachSessionCookie(res, token);
     return res;
   } catch (err) {
     console.error('Google OAuth callback error:', err);
