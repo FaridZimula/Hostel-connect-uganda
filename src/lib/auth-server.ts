@@ -4,7 +4,18 @@ import { jwtVerify, SignJWT } from 'jose';
 import { prisma } from '@/lib/prisma';
 
 const COOKIE_NAME = 'hc_session';
-export const ALLOWED_ADMIN_EMAIL = 'hostelconnectuganda@gmail.com';
+export const PRIMARY_ADMIN_EMAIL = 'hostelconnectuganda@gmail.com';
+export const ALLOWED_ADMIN_EMAILS = [
+  'hostelconnectuganda@gmail.com',
+  'faridzimula602@gmail.com',
+  'bongolealvin24@gmail.com',
+  'wakhunguben4@gmail.com',
+];
+
+export function isAuthorizedAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  return ALLOWED_ADMIN_EMAILS.includes(email.trim().toLowerCase());
+}
 
 export function getJwtSecret(): Uint8Array {
   return new TextEncoder().encode(
@@ -115,16 +126,12 @@ export async function requireAdmin(): Promise<
   const auth = await requireAuth();
   if (auth.errorResponse) return auth;
 
-  const isAllowedAdmin =
-    auth.user.role === 'admin' &&
-    auth.user.email?.toLowerCase() === ALLOWED_ADMIN_EMAIL;
-
-  if (!isAllowedAdmin) {
+  if (!isAuthorizedAdminEmail(auth.user.email)) {
     return {
       errorResponse: NextResponse.json(
         {
           success: false,
-          error: `Admin access is restricted strictly to ${ALLOWED_ADMIN_EMAIL}.`,
+          error: 'Access denied. Your account is not authorized for Admin Dashboard access.',
         },
         { status: 403 }
       ),

@@ -83,6 +83,13 @@ interface ContactMsgRow {
   createdAt: string;
 }
 
+const ALLOWED_ADMIN_EMAILS = [
+  'hostelconnectuganda@gmail.com',
+  'faridzimula602@gmail.com',
+  'bongolealvin24@gmail.com',
+  'wakhunguben4@gmail.com',
+];
+
 export default function AdminPanelPage() {
   const { currentUser, loginWithCredentials, loginWithGoogle, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>('kpis');
@@ -91,7 +98,7 @@ export default function AdminPanelPage() {
   // Server-verified Admin Session Gate
   const [authChecking, setAuthChecking] = useState(true);
   const [isServerAdmin, setIsServerAdmin] = useState(false);
-  const [loginIdentifier, setLoginIdentifier] = useState('hostelconnectuganda@gmail.com');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
@@ -194,20 +201,19 @@ export default function AdminPanelPage() {
     try {
       const res = await fetch('/api/v1/auth/me', { cache: 'no-store' });
       const data = await res.json();
-      const email = String(data?.user?.email || '').toLowerCase();
+      const email = String(data?.user?.email || '').trim().toLowerCase();
       if (
         data?.success &&
-        data.user?.role === 'admin' &&
         data.user?.status !== 'suspended' &&
-        email === 'hostelconnectuganda@gmail.com'
+        ALLOWED_ADMIN_EMAILS.includes(email)
       ) {
         setIsServerAdmin(true);
         await loadData();
       } else {
         setIsServerAdmin(false);
-        if (data?.success && data.user && email !== 'hostelconnectuganda@gmail.com') {
+        if (data?.success && data.user && !ALLOWED_ADMIN_EMAILS.includes(email)) {
           setLoginError(
-            `Access denied for ${data.user.email || data.user.name}. Only hostelconnectuganda@gmail.com can access the Admin Dashboard.`
+            'Access denied. This account is not authorized to access the Admin Dashboard.'
           );
         }
       }
@@ -280,15 +286,12 @@ export default function AdminPanelPage() {
     const meRes = await fetch('/api/v1/auth/me', { cache: 'no-store' });
     const meData = await meRes.json();
     setLoginLoading(false);
-    if (
-      meData?.success &&
-      meData.user?.role === 'admin' &&
-      String(meData.user?.email || '').toLowerCase() === 'hostelconnectuganda@gmail.com'
-    ) {
+    const email = String(meData?.user?.email || '').trim().toLowerCase();
+    if (meData?.success && ALLOWED_ADMIN_EMAILS.includes(email)) {
       setIsServerAdmin(true);
       await loadData();
     } else {
-      setLoginError('Only hostelconnectuganda@gmail.com is authorized to access the Admin Dashboard.');
+      setLoginError('Access denied. This account is not authorized to access the Admin Dashboard.');
       logout();
     }
   };
@@ -1009,7 +1012,7 @@ return (
               />
               <h1 className="text-xl font-bold text-[#0f3a98]">Admin Sign In</h1>
               <p className="text-xs text-slate-500">
-                Access is restricted strictly to the official Hostel Connect Uganda administrator Google account (<span className="font-semibold text-slate-700">hostelconnectuganda@gmail.com</span>).
+                Sign in with an authorized administrator account to manage hostels, brokers, users, payments, and Uni Market flyers.
               </p>
             </div>
 
@@ -1028,7 +1031,7 @@ return (
                   required
                   value={loginIdentifier}
                   onChange={e => setLoginIdentifier(e.target.value)}
-                  placeholder="hostelconnectuganda@gmail.com"
+                  placeholder="Enter your email or phone"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-[#0f3a98]"
                 />
               </div>
@@ -1091,7 +1094,7 @@ return (
               <span>Continue with Google</span>
             </button>
 
-            {currentUser && currentUser.email?.toLowerCase() !== 'hostelconnectuganda@gmail.com' && (
+            {currentUser && !ALLOWED_ADMIN_EMAILS.includes(String(currentUser.email || '').trim().toLowerCase()) && (
               <button
                 type="button"
                 onClick={() => {

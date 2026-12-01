@@ -3,7 +3,12 @@ import { cookies } from 'next/headers';
 import { prisma } from '@/lib/prisma';
 import { ensurePostgresHydrated, syncUserToPostgres } from '@/lib/pg-sync';
 import { getDatabase } from '@/lib/data-store';
-import { ALLOWED_ADMIN_EMAIL, attachSessionCookie, signSessionToken } from '@/lib/auth-server';
+import {
+  PRIMARY_ADMIN_EMAIL,
+  isAuthorizedAdminEmail,
+  attachSessionCookie,
+  signSessionToken,
+} from '@/lib/auth-server';
 import { User } from '@/types';
 
 export async function GET(request: Request) {
@@ -77,7 +82,9 @@ export async function GET(request: Request) {
 
     await ensurePostgresHydrated();
 
-    const isAdminEmail = profile.email.toLowerCase() === ALLOWED_ADMIN_EMAIL;
+    const normalizedEmail = profile.email.trim().toLowerCase();
+    const isPrimaryAdmin = normalizedEmail === PRIMARY_ADMIN_EMAIL;
+    const isAllowedAdmin = isAuthorizedAdminEmail(normalizedEmail);
 
     // 3. Match existing user in PostgreSQL by googleId or email so DB determines their role
     let dbUser = await prisma.user.findFirst({
@@ -90,7 +97,7 @@ export async function GET(request: Request) {
     });
 
     if (dbUser) {
-      if (dbUser.status === 'suspended' && !isAdminEmail) {
+      if (dbUser.status === 'suspended' && !isAllowedAdmin) {
         const suspendedRes = NextResponse.redirect(
           new URL('/?auth_error=account_suspended', url.origin)
         );
@@ -98,11 +105,11 @@ export async function GET(request: Request) {
         return suspendedRes;
       }
 
-      // Attach googleId / avatar, and ensure only ALLOWED_ADMIN_EMAIL holds admin role
+      // Attach googleId / avatar; preserve broker/student role for co-admins so they can use both simultaneously
       const needsUpdate =
         !dbUser.googleId ||
         (!dbUser.avatarUrl && Boolean(profile.picture)) ||
-        (isAdminEmail && dbUser.role !== 'admin');
+        (isPrimaryAdmin && dbUser.role !== 'admin');
 
       if (needsUpdate) {
         dbUser = await prisma.user.update({
@@ -111,12 +118,12 @@ export async function GET(request: Request) {
             googleId: dbUser.googleId || profile.id,
             avatarUrl: dbUser.avatarUrl || profile.picture || undefined,
             isVerified: true,
-            ...(isAdminEmail ? { role: 'admin', adminRole: 'superadmin', status: 'active' } : {}),
+            ...(isPrimaryAdmin ? { role: 'admin', adminRole: 'superadmin', status: 'active' } : {}),
           },
         });
       }
     } else {
-      // Create new account in PostgreSQL (admin only for ALLOWED_ADMIN_EMAIL, student for everyone else)
+      // Create new account in PostgreSQL (primary company email defaults to admin; co-admins & others default to student)
       const newId = `usr_g_${Date.now()}`;
       const placeholderPhone = `g_${Date.now()}`;
       dbUser = await prisma.user.create({
@@ -124,10 +131,10 @@ export async function GET(request: Request) {
           id: newId,
           phone: placeholderPhone,
           name: profile.name || profile.email.split('@')[0],
-          email: profile.email.toLowerCase(),
+          email: normalizedEmail,
           googleId: profile.id,
-          role: isAdminEmail ? 'admin' : 'student',
-          adminRole: isAdminEmail ? 'superadmin' : null,
+          role: isPrimaryAdmin ? 'admin' : 'student',
+          adminRole: isAllowedAdmin ? 'superadmin' : null,
           status: 'active',
           isVerified: true,
           avatarUrl: profile.picture || undefined,

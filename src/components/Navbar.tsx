@@ -11,9 +11,21 @@ interface NavbarProps {
   onOpenCompare?: () => void;
 }
 
+const ADMIN_EMAILS = [
+  'hostelconnectuganda@gmail.com',
+  'faridzimula602@gmail.com',
+  'bongolealvin24@gmail.com',
+  'wakhunguben4@gmail.com',
+];
+
 export default function Navbar({ onOpenAuth, shortlistCount = 0, onOpenCompare }: NavbarProps) {
   const { currentUser, switchRole, logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const canAccessAdmin = Boolean(
+    currentUser &&
+      (currentUser.role === 'admin' ||
+        ADMIN_EMAILS.includes(String(currentUser.email || '').trim().toLowerCase()))
+  );
 
   return (
     <header className="sticky top-0 z-40 bg-white border-b border-slate-200">
@@ -81,7 +93,7 @@ export default function Navbar({ onOpenAuth, shortlistCount = 0, onOpenCompare }
                   <span>{currentUser.role === 'custodian' ? 'Custodian Portal' : 'Broker Portal'}</span>
                 </Link>
               )}
-              {currentUser.role === 'admin' && (
+              {canAccessAdmin && (
                 <Link
                   href="/admin"
                   className="px-3 py-1.5 rounded-lg bg-[#e8effc] hover:bg-blue-100 text-[#0f3a98] text-xs font-medium border border-blue-200 transition flex items-center gap-1.5"
@@ -241,7 +253,7 @@ export default function Navbar({ onOpenAuth, shortlistCount = 0, onOpenCompare }
                   <span>{currentUser.role === 'custodian' ? 'Open Custodian Portal' : 'Open Broker Portal'}</span>
                 </Link>
               )}
-              {currentUser.role === 'admin' && (
+              {canAccessAdmin && (
                 <Link
                   href="/admin"
                   onClick={() => setMobileMenuOpen(false)}
