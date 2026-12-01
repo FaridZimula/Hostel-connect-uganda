@@ -67,6 +67,64 @@ export function getCampusGate(campus: string): CampusGateInfo {
   return CAMPUS_GATES[campus] || CAMPUS_GATES['Makerere University'];
 }
 
+/** Normalize university names from registration/profile into canonical CAMPUS_GATES keys. */
+export function normalizeCampusName(raw?: string | null): string {
+  if (!raw) return '';
+  const lower = raw.trim().toLowerCase();
+  if (!lower) return '';
+  if (lower.includes('mubs') || lower.includes('business school')) return 'MUBS';
+  if (lower.includes('makerere')) return 'Makerere University';
+  if (lower.includes('kyambogo') || lower.includes('kyu')) return 'Kyambogo University';
+  if (lower.includes('christian') || lower.includes('ucu') || lower.includes('mukono')) {
+    return 'Uganda Christian University';
+  }
+  if (lower.includes('kiu') || lower.includes('kampala international') || lower.includes('kansanga')) {
+    return 'KIU';
+  }
+  return CAMPUS_GATES[raw.trim()] ? raw.trim() : '';
+}
+
+/** Haversine distance in kilometers between two GPS coordinates. */
+export function haversineDistanceKm(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number
+): number {
+  const R = 6371;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/** Find the closest Ugandan university campus to the given GPS coordinates. */
+export function findNearestCampus(
+  lat: number,
+  lng: number
+): { campus: string; distanceKm: number; gateName: string } {
+  const entries = Object.values(CAMPUS_GATES);
+  let best = entries[0];
+  let bestDist = Infinity;
+
+  for (const gate of entries) {
+    const d = haversineDistanceKm(lat, lng, gate.lat, gate.lng);
+    if (d < bestDist) {
+      bestDist = d;
+      best = gate;
+    }
+  }
+
+  return {
+    campus: best.campus,
+    distanceKm: Math.round(bestDist * 10) / 10,
+    gateName: best.gateName,
+  };
+}
+
 export function formatDistanceLabel(
   distanceMeters: number,
   walkMinutes: number,

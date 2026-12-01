@@ -22,13 +22,19 @@ interface FilterBarProps {
   onChange: (filters: FilterState) => void;
   onReset: () => void;
   totalResults: number;
+  onDetectLocation?: () => void;
+  locating?: boolean;
+  detectedLocationLabel?: string | null;
 }
 
 export default function FilterBar({
   filters,
   onChange,
   onReset,
-  totalResults
+  totalResults,
+  onDetectLocation,
+  locating = false,
+  detectedLocationLabel = null,
 }: FilterBarProps) {
   const [showAdvanced, setShowAdvanced] = useState(false);
 
@@ -113,6 +119,25 @@ export default function FilterBar({
 
         {/* Toggle Filters & Sort (In-Line, Same Height, Flush Full-Width) */}
         <div className="sm:col-span-4 flex items-center gap-2 w-full">
+          {onDetectLocation && (
+            <button
+              type="button"
+              onClick={onDetectLocation}
+              disabled={locating}
+              title="Find hostels near my current location"
+              className={`h-[42px] px-3 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 transition shrink-0 whitespace-nowrap ${
+                detectedLocationLabel
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                  : 'border-[#0f3a98]/30 bg-[#e8effc]/60 hover:bg-[#e8effc] text-[#0f3a98]'
+              }`}
+            >
+              <FaIcon
+                icon={locating ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-location-crosshairs'}
+                className="text-xs"
+              />
+              <span className="hidden md:inline">{locating ? 'Locating...' : 'Near Me'}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowAdvanced(!showAdvanced)}
@@ -141,6 +166,22 @@ export default function FilterBar({
           />
         </div>
       </div>
+
+      {detectedLocationLabel && (
+        <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+          <span className="flex items-center gap-2 font-medium">
+            <FaIcon icon="fa-solid fa-location-dot" className="text-emerald-600" />
+            <span>{detectedLocationLabel}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => onChange({ ...filters, campus: '' })}
+            className="text-[11px] font-semibold text-emerald-700 hover:underline shrink-0"
+          >
+            Show All
+          </button>
+        </div>
+      )}
 
       {/* Quick Room Offering Filter Strip */}
       <div className="flex flex-wrap items-center gap-1.5 pt-0.5">

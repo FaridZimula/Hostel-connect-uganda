@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import HostelCard from '@/components/HostelCard';
@@ -15,6 +15,7 @@ import { Hostel, Offer, RoomType } from '@/types';
 import { INITIAL_HOSTELS } from '@/lib/data-store';
 import { useAuth } from '@/lib/auth-context';
 import { expandHostelsToRoomCards, formatUGX, matchesIndividualRoomType, matchesRoomTypeFilter } from '@/lib/utils';
+import { findNearestCampus, haversineDistanceKm, normalizeCampusName } from '@/lib/campus-gates';
 import FaIcon from '@/components/FaIcon';
 
 export default function HomePage() {
@@ -35,6 +36,10 @@ export default function HomePage() {
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [detectedLocationLabel, setDetectedLocationLabel] = useState<string | null>(null);
+  const appliedUserCampusRef = useRef<string>('');
 
   // Filter state
   const [filters, setFilters] = useState<FilterState>({
@@ -48,6 +53,48 @@ export default function HomePage() {
     amenities: [],
     sort: 'relevance'
   });
+
+  // Automatically default displayed hostels to the university the signed-in user belongs to
+  useEffect(() => {
+    const userCampus = normalizeCampusName(currentUser?.university);
+    const userKey = `${currentUser?.id || ''}:${userCampus}`;
+    if (userCampus && appliedUserCampusRef.current !== userKey) {
+      appliedUserCampusRef.current = userKey;
+      setFilters(prev => ({ ...prev, campus: userCampus }));
+    }
+  }, [currentUser?.id, currentUser?.university]);
+
+  const handleDetectLocation = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setToastMessage('Location detection is not supported on this browser.');
+      setTimeout(() => setToastMessage(null), 4000);
+      return;
+    }
+
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        const { latitude, longitude } = pos.coords;
+        const nearest = findNearestCampus(latitude, longitude);
+        setUserCoords({ lat: latitude, lng: longitude });
+        setFilters(prev => ({ ...prev, campus: nearest.campus }));
+        setDetectedLocationLabel(
+          `Nearest university: ${nearest.campus} (${nearest.distanceKm} km from your location)`
+        );
+        setToastMessage(
+          `Location detected! Showing hostels near ${nearest.campus} (${nearest.distanceKm} km away).`
+        );
+        setTimeout(() => setToastMessage(null), 4500);
+        setLocating(false);
+      },
+      () => {
+        setLocating(false);
+        setToastMessage('Could not access your location. Please allow location permission in your browser.');
+        setTimeout(() => setToastMessage(null), 4500);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  };
 
   const loadHostels = async () => {
     try {
@@ -200,9 +247,14 @@ export default function HomePage() {
       if (filters.sort === 'rating') {
         return b.ratingAvg - a.ratingAvg;
       }
+      if (userCoords) {
+        const distA = haversineDistanceKm(userCoords.lat, userCoords.lng, a.lat, a.lng);
+        const distB = haversineDistanceKm(userCoords.lat, userCoords.lng, b.lat, b.lng);
+        return distA - distB;
+      }
       return 0;
     });
-  }, [hostels, filters]);
+  }, [hostels, filters, userCoords]);
 
   // Split into broker-guided & custodian-added room cards (Single and Double get separate cards per hostel)
   const campusBrokerHostels = useMemo(() => {
@@ -255,7 +307,11 @@ export default function HomePage() {
       photoUrl: string;
     }> = [];
 
-    hostels.forEach(h => {
+    const sourceHostels = filters.campus
+      ? hostels.filter(h => h.campus.toLowerCase().includes(filters.campus.toLowerCase()))
+      : hostels;
+
+    sourceHostels.forEach(h => {
       if (h.rooms && h.rooms.length > 0) {
         if (filters.roomType && !matchesRoomTypeFilter(h.rooms, filters.roomType)) {
           return;
@@ -280,8 +336,8 @@ export default function HomePage() {
       }
     });
 
-    return list.slice(0, 4);
-  }, [hostels, filters.roomType]);
+    return list.slice(0, 6);
+  }, [hostels, filters.roomType, filters.campus]);
 
   return (
     <div className="min-h-screen flex flex-col font-sans">
@@ -302,19 +358,31 @@ export default function HomePage() {
         {/* Filter & Search Bar */}
         <FilterBar
           filters={filters}
-          onChange={setFilters}
-          onReset={() => setFilters({
-            q: '',
-            campus: '',
-            area: '',
-            roomType: '',
-            minPrice: 0,
-            maxPrice: 3000000,
-            gender: '',
-            amenities: [],
-            sort: 'relevance'
-          })}
+          onChange={next => {
+            if (next.campus !== filters.campus) {
+              setDetectedLocationLabel(null);
+            }
+            setFilters(next);
+          }}
+          onReset={() => {
+            setDetectedLocationLabel(null);
+            setUserCoords(null);
+            setFilters({
+              q: '',
+              campus: '',
+              area: '',
+              roomType: '',
+              minPrice: 0,
+              maxPrice: 3000000,
+              gender: '',
+              amenities: [],
+              sort: 'relevance'
+            });
+          }}
           totalResults={filteredHostels.length}
+          onDetectLocation={handleDetectLocation}
+          locating={locating}
+          detectedLocationLabel={detectedLocationLabel}
         />
 
         {/* Featured Rooms Section */}

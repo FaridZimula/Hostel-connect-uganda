@@ -552,10 +552,10 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
                       buttonClassName="rounded-xl border-slate-300"
                       options={[
                         { value: 'Makerere University', label: 'Makerere University' },
-                        { value: 'MUBS (Makerere Business School)', label: 'MUBS (Makerere Business School)' },
+                        { value: 'MUBS', label: 'MUBS (Makerere Business School)' },
                         { value: 'Kyambogo University', label: 'Kyambogo University' },
-                        { value: 'Uganda Christian University (UCU)', label: 'Uganda Christian University (UCU)' },
-                        { value: 'KIU (Kampala International University)', label: 'KIU (Kampala International University)' },
+                        { value: 'Uganda Christian University', label: 'Uganda Christian University (UCU)' },
+                        { value: 'KIU', label: 'KIU (Kampala International University)' },
                       ]}
                     />
                     <input

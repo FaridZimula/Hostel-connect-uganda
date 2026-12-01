@@ -26,15 +26,22 @@ import {
 
 const globalForSync = globalThis as unknown as {
   __hcPgHydrated?: boolean;
+  __hcPgHydratedAt?: number;
   __hcPgHydratingPromise?: Promise<void> | null;
 };
+
+const HYDRATE_TTL_MS = 15_000;
 
 /**
  * Seeds PostgreSQL if empty, then hydrates the runtime store from PostgreSQL
  * so all restarts and deployments load real persisted data from Coolify Postgres.
  */
 export async function ensurePostgresHydrated(forceRefresh = false): Promise<void> {
-  if (forceRefresh) {
+  const isStale =
+    !globalForSync.__hcPgHydratedAt ||
+    Date.now() - globalForSync.__hcPgHydratedAt > HYDRATE_TTL_MS;
+
+  if (forceRefresh || isStale) {
     globalForSync.__hcPgHydrated = false;
   } else {
     if (globalForSync.__hcPgHydrated) return;
@@ -249,6 +256,7 @@ export async function ensurePostgresHydrated(forceRefresh = false): Promise<void
       }));
 
       globalForSync.__hcPgHydrated = true;
+      globalForSync.__hcPgHydratedAt = Date.now();
     } catch (err) {
       console.error('[pg-sync] PostgreSQL hydration warning:', err);
     } finally {
