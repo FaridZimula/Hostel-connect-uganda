@@ -10,6 +10,7 @@ import { Hostel, HostelPhoto, Offer, SubscriptionPlan, UserSubscription } from '
 import { expandHostelsToRoomCards, formatUGX, getRoomOfferingSummary, isDoubleRoomType, pickRoomCardPhoto } from '@/lib/utils';
 import FaIcon from '@/components/FaIcon';
 import BoundedSelect from '@/components/BoundedSelect';
+import { BrokerRequestsPanel, BrokerWalletPanel } from '@/components/BrokerWalletPanel';
 
 /** Reusable image & video gallery manager for creating or editing hostel listings. */
 function HostelMediaEditor({
@@ -282,7 +283,7 @@ function HostelMediaEditor({
 
 export default function SellerPortalPage() {
   const { currentUser, switchRole, updateUserProfile } = useAuth();
-  const [activeTab, setActiveTab] = useState<'listings' | 'analytics' | 'subscription' | 'add'>('listings');
+  const [activeTab, setActiveTab] = useState<'listings' | 'requests' | 'wallet' | 'analytics' | 'subscription' | 'add'>('listings');
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
 
@@ -789,6 +790,13 @@ export default function SellerPortalPage() {
               <div className="relative h-28 sm:h-32 rounded-[18px] bg-[#0f3a98] overflow-hidden">
                 <span className="pointer-events-none absolute -top-10 -left-8 w-36 h-36 rounded-full bg-white/[0.06]" />
                 <span className="pointer-events-none absolute -bottom-12 right-12 w-44 h-44 rounded-full bg-white/[0.06]" />
+                <Link
+                  href="/"
+                  className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/95 hover:bg-[#ffbe00] text-[#0f3a98] text-xs font-semibold shadow-md transition"
+                >
+                  <FaIcon icon="fa-solid fa-arrow-left" className="text-[11px]" />
+                  <span>Back to Home</span>
+                </Link>
                 <button
                   type="button"
                   onClick={() => setActiveTab('add')}
@@ -910,6 +918,26 @@ export default function SellerPortalPage() {
                   >
                     My Listings
                   </button>
+                  {currentUser?.role === 'broker' && (
+                    <>
+                      <button
+                        onClick={() => setActiveTab('requests')}
+                        className={`px-3.5 py-2.5 sm:py-2 rounded-lg transition text-center whitespace-nowrap ${
+                          activeTab === 'requests' ? 'bg-[#0f3a98] text-[#ffbe00] shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Client Requests
+                      </button>
+                      <button
+                        onClick={() => setActiveTab('wallet')}
+                        className={`px-3.5 py-2.5 sm:py-2 rounded-lg transition text-center whitespace-nowrap ${
+                          activeTab === 'wallet' ? 'bg-[#0f3a98] text-[#ffbe00] shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        My Wallet
+                      </button>
+                    </>
+                  )}
                   <button
                     onClick={() => setActiveTab('analytics')}
                     className={`px-3.5 py-2.5 sm:py-2 rounded-lg transition text-center whitespace-nowrap ${
@@ -930,9 +958,7 @@ export default function SellerPortalPage() {
                   )}
                   <button
                     onClick={() => setActiveTab('add')}
-                    className={`px-3.5 py-2.5 sm:py-2 rounded-lg bg-[#ffbe00] hover:bg-[#e5aa00] text-[#0f3a98] font-semibold transition flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap ${
-                      currentUser?.role === 'broker' ? 'col-span-2 sm:col-span-1' : ''
-                    }`}
+                    className="px-3.5 py-2.5 sm:py-2 rounded-lg bg-[#ffbe00] hover:bg-[#e5aa00] text-[#0f3a98] font-semibold transition flex items-center justify-center gap-1.5 shadow-sm whitespace-nowrap"
                   >
                     <FaIcon icon="fa-solid fa-plus" className="text-xs" />
                     <span>Add Hostel</span>
@@ -942,6 +968,22 @@ export default function SellerPortalPage() {
             </div>
           );
         })()}
+
+        {/* BROKER CLIENT INSPECTION REQUESTS */}
+        {activeTab === 'requests' && (
+          <BrokerRequestsPanel
+            userId={currentUser?.id}
+            userEmail={currentUser?.email}
+          />
+        )}
+
+        {/* BROKER WALLET & MOBILE MONEY WITHDRAWALS */}
+        {activeTab === 'wallet' && (
+          <BrokerWalletPanel
+            userId={currentUser?.id}
+            defaultPhone={currentUser?.phone}
+          />
+        )}
 
         {/* TAB 1: LISTINGS & INVENTORY MANAGEMENT */}
         {activeTab === 'listings' && (() => {

@@ -10,6 +10,8 @@ import Footer from '@/components/Footer';
 import FaIcon from '@/components/FaIcon';
 import { Hostel } from '@/types';
 import { INITIAL_HOSTELS } from '@/lib/data-store';
+import { useAuth } from '@/lib/auth-context';
+import { normalizeCampusName } from '@/lib/campus-gates';
 import { expandHostelsToRoomCards } from '@/lib/utils';
 
 type CategoryKey = 'all' | 'featured' | 'just-for-you' | 'custodians';
@@ -17,27 +19,28 @@ type CategoryKey = 'all' | 'featured' | 'just-for-you' | 'custodians';
 const CATEGORY_META: Record<CategoryKey, { title: string; subtitle: string; badge: string }> = {
   all: {
     title: 'All Hostels & Rooms',
-    subtitle: 'Browse every verified student room across Makerere, MUBS, Kyambogo, KIU & UCU.',
+    subtitle: 'Verified student hostels and rooms near your campus.',
     badge: 'All Listings',
   },
   featured: {
     title: 'Featured Hostels & Rooms',
-    subtitle: 'Hand-picked student rooms with guaranteed amenities, verified custodians & close campus proximity.',
+    subtitle: 'Top-rated student rooms close to campus.',
     badge: 'Direct Custodian Verified',
   },
   'just-for-you': {
     title: 'Just For You',
-    subtitle: 'Curated campus rooms matched to your university & budget with guided inspections.',
+    subtitle: 'Hostels picked for your campus & budget.',
     badge: 'Campus Curated',
   },
   custodians: {
     title: 'Hostels Added by Custodians',
-    subtitle: 'Official room cards — unlock direct custodian phone, WhatsApp & walk-in address with no broker.',
+    subtitle: 'Direct listings from verified custodians — no broker.',
     badge: 'Self-Approach • Zero Brokers',
   },
 };
 
 function CategoryHostelsContent() {
+  const { currentUser } = useAuth();
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -47,6 +50,9 @@ function CategoryHostelsContent() {
       ? rawCategory
       : 'all';
   const campusParam = searchParams.get('campus') || '';
+  const lockedStudentCampus =
+    currentUser?.role === 'student' ? normalizeCampusName(currentUser.university) : '';
+  const effectiveCampus = lockedStudentCampus || campusParam;
 
   const [hostels, setHostels] = useState<Hostel[]>(INITIAL_HOSTELS);
   const [shortlist, setShortlist] = useState<string[]>([]);
@@ -84,7 +90,7 @@ function CategoryHostelsContent() {
     return hostels.filter(h => {
       if (h.approvalStatus === 'pending' || h.approvalStatus === 'rejected') return false;
 
-      if (campusParam && !h.campus.toLowerCase().includes(campusParam.toLowerCase())) {
+      if (effectiveCampus && !h.campus.toLowerCase().includes(effectiveCampus.toLowerCase())) {
         return false;
       }
 
@@ -97,11 +103,12 @@ function CategoryHostelsContent() {
         if (!match) return false;
       }
 
+      if (activeCategory === 'featured') return h.ratingAvg >= 4.5;
       if (activeCategory === 'just-for-you') return h.status !== 'claimed';
       if (activeCategory === 'custodians') return h.status === 'claimed';
       return true;
     });
-  }, [hostels, activeCategory, campusParam, searchQuery]);
+  }, [hostels, activeCategory, effectiveCampus, searchQuery]);
 
   const roomCards = useMemo(() => {
     const cards = expandHostelsToRoomCards(categoryHostels);
@@ -116,7 +123,7 @@ function CategoryHostelsContent() {
   const handleCategorySwitch = (key: CategoryKey) => {
     const params = new URLSearchParams();
     if (key !== 'all') params.set('category', key);
-    if (campusParam) params.set('campus', campusParam);
+    if (effectiveCampus) params.set('campus', effectiveCampus);
     const qs = params.toString();
     router.push(qs ? `/hostels?${qs}` : '/hostels');
   };
@@ -144,10 +151,10 @@ function CategoryHostelsContent() {
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="text-center md:text-left flex flex-col items-center md:items-start">
               <h1 className="text-[24px] sm:text-[28px] font-semibold text-[#0f3a98] tracking-tight leading-tight">
-                {campusParam ? `${meta.title} • ${campusParam}` : meta.title}
+                {effectiveCampus ? `${meta.title} • ${effectiveCampus}` : meta.title}
               </h1>
-              <p className="text-[14px] sm:text-[15px] text-slate-500 font-normal mt-1.5 max-w-2xl leading-snug">
-                {meta.subtitle} ({roomCards.length} room{roomCards.length !== 1 ? 's' : ''})
+              <p className="text-[13px] sm:text-[14px] text-slate-500 font-normal mt-1.5 max-w-md text-center md:text-left leading-snug">
+                {meta.subtitle}
               </p>
             </div>
 

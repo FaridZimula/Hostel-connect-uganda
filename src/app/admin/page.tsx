@@ -6,8 +6,9 @@ import { useAuth } from '@/lib/auth-context';
 import { Hostel } from '@/types';
 import FaIcon from '@/components/FaIcon';
 import BoundedSelect from '@/components/BoundedSelect';
+import AdminInspectionsAndWallets from '@/components/AdminInspectionsAndWallets';
 
-type AdminTab = 'kpis' | 'hostels' | 'unverified' | 'users' | 'payments' | 'flyers' | 'messages' | 'merge' | 'reports';
+type AdminTab = 'kpis' | 'hostels' | 'unverified' | 'users' | 'inspections' | 'payments' | 'flyers' | 'messages' | 'merge' | 'reports';
 
 interface AdminUserRow {
   id: string;
@@ -845,6 +846,11 @@ export default function AdminPanelPage() {
               },
             },
           ],
+        },
+        {
+          id: 'inspections',
+          label: 'Inspections & Wallets',
+          icon: 'fa-solid fa-wallet',
         },
         {
           id: 'payments',
@@ -2110,6 +2116,11 @@ return (
               ))
             )}
           </div>
+        )}
+
+        {/* TAB: INSPECTIONS, MOBILE MONEY & BROKER WALLETS */}
+        {activeTab === 'inspections' && (
+          <AdminInspectionsAndWallets adminFetch={adminFetch} />
         )}
         </main>
       </div>

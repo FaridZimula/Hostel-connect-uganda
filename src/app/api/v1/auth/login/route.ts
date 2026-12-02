@@ -1,14 +1,13 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
-import { ensurePostgresHydrated, syncUserToPostgres } from '@/lib/pg-sync';
+import { syncUserToPostgres } from '@/lib/pg-sync';
 import { getDatabase } from '@/lib/data-store';
 import { attachSessionCookie, signSessionToken } from '@/lib/auth-server';
 import { User } from '@/types';
 
 export async function POST(request: Request) {
   try {
-    await ensurePostgresHydrated();
     const body = await request.json();
     const { identifier, password } = body;
 

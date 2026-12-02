@@ -54,15 +54,32 @@ export default function HomePage() {
     sort: 'relevance'
   });
 
-  // Automatically default displayed hostels to the university the signed-in user belongs to
+  // When signed in as a student with a university, strictly lock displayed hostels to their university.
+  // GPS location detection ("Near Me") only applies before signing into a student account.
+  const lockedStudentCampus = useMemo(() => {
+    if (currentUser?.role !== 'student') return '';
+    return normalizeCampusName(currentUser.university);
+  }, [currentUser?.role, currentUser?.university]);
+
+  const effectiveCampus = lockedStudentCampus || filters.campus;
+
   useEffect(() => {
     const userCampus = normalizeCampusName(currentUser?.university);
-    const userKey = `${currentUser?.id || ''}:${userCampus}`;
-    if (userCampus && appliedUserCampusRef.current !== userKey) {
-      appliedUserCampusRef.current = userKey;
+    const userKey = `${currentUser?.id || ''}:${currentUser?.role || ''}:${userCampus}`;
+
+    if (appliedUserCampusRef.current === userKey) return;
+    appliedUserCampusRef.current = userKey;
+
+    if (currentUser?.role === 'student' && userCampus) {
+      setUserCoords(null);
+      setDetectedLocationLabel(null);
+      setFilters(prev => ({ ...prev, campus: userCampus }));
+    } else if (!currentUser) {
+      setFilters(prev => ({ ...prev, campus: '' }));
+    } else if (userCampus) {
       setFilters(prev => ({ ...prev, campus: userCampus }));
     }
-  }, [currentUser?.id, currentUser?.university]);
+  }, [currentUser?.id, currentUser?.role, currentUser?.university]);
 
   const handleDetectLocation = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -205,7 +222,7 @@ export default function HomePage() {
         if (!matches) return false;
       }
 
-      if (filters.campus && !h.campus.toLowerCase().includes(filters.campus.toLowerCase())) {
+      if (effectiveCampus && !h.campus.toLowerCase().includes(effectiveCampus.toLowerCase())) {
         return false;
       }
 
@@ -247,14 +264,14 @@ export default function HomePage() {
       if (filters.sort === 'rating') {
         return b.ratingAvg - a.ratingAvg;
       }
-      if (userCoords) {
+      if (!lockedStudentCampus && userCoords) {
         const distA = haversineDistanceKm(userCoords.lat, userCoords.lng, a.lat, a.lng);
         const distB = haversineDistanceKm(userCoords.lat, userCoords.lng, b.lat, b.lng);
         return distA - distB;
       }
       return 0;
     });
-  }, [hostels, filters, userCoords]);
+  }, [hostels, filters, effectiveCampus, lockedStudentCampus, userCoords]);
 
   // Split into broker-guided & custodian-added room cards (Single and Double get separate cards per hostel)
   const campusBrokerHostels = useMemo(() => {
@@ -307,9 +324,10 @@ export default function HomePage() {
       photoUrl: string;
     }> = [];
 
-    const sourceHostels = filters.campus
-      ? hostels.filter(h => h.campus.toLowerCase().includes(filters.campus.toLowerCase()))
-      : hostels;
+    const sourceHostels = (effectiveCampus
+      ? hostels.filter(h => h.campus.toLowerCase().includes(effectiveCampus.toLowerCase()))
+      : hostels
+    ).filter(h => h.ratingAvg >= 4.5 && (h.approvalStatus || 'approved') === 'approved');
 
     sourceHostels.forEach(h => {
       if (h.rooms && h.rooms.length > 0) {
@@ -336,8 +354,8 @@ export default function HomePage() {
       }
     });
 
-    return list.slice(0, 6);
-  }, [hostels, filters.roomType, filters.campus]);
+    return list.slice(0, 12);
+  }, [hostels, filters.roomType, effectiveCampus]);
 
   return (
     <div className="min-h-screen flex flex-col font-sans">
@@ -357,19 +375,20 @@ export default function HomePage() {
 
         {/* Filter & Search Bar */}
         <FilterBar
-          filters={filters}
+          filters={{ ...filters, campus: effectiveCampus }}
           onChange={next => {
-            if (next.campus !== filters.campus) {
+            const safeCampus = lockedStudentCampus || next.campus;
+            if (safeCampus !== filters.campus) {
               setDetectedLocationLabel(null);
             }
-            setFilters(next);
+            setFilters({ ...next, campus: safeCampus });
           }}
           onReset={() => {
             setDetectedLocationLabel(null);
             setUserCoords(null);
             setFilters({
               q: '',
-              campus: '',
+              campus: lockedStudentCampus || '',
               area: '',
               roomType: '',
               minPrice: 0,
@@ -380,9 +399,10 @@ export default function HomePage() {
             });
           }}
           totalResults={filteredHostels.length}
-          onDetectLocation={handleDetectLocation}
+          lockedCampus={lockedStudentCampus || undefined}
+          onDetectLocation={lockedStudentCampus ? undefined : handleDetectLocation}
           locating={locating}
-          detectedLocationLabel={detectedLocationLabel}
+          detectedLocationLabel={lockedStudentCampus ? null : detectedLocationLabel}
         />
 
         {/* Featured Rooms Section */}
@@ -394,8 +414,8 @@ export default function HomePage() {
                 <h2 className="text-[19px] sm:text-[21px] font-semibold text-[#0f3a98] tracking-tight text-center sm:text-left leading-tight">
                   Featured Hostels & Rooms
                 </h2>
-                <p className="text-[14px] sm:text-[15px] text-slate-500 font-normal mt-1 line-clamp-1 sm:line-clamp-none max-w-xl text-center sm:text-left leading-snug">
-                  Hand-picked student rooms with guaranteed amenities, verified custodians & close campus proximity
+                <p className="text-[13px] sm:text-[14px] text-slate-500 font-normal mt-1 max-w-md text-center sm:text-left leading-snug">
+                  Top-rated student rooms close to campus
                 </p>
               </div>
 
@@ -407,7 +427,7 @@ export default function HomePage() {
                 </div>
 
                 <Link
-                  href="/hostels?category=featured"
+                  href={effectiveCampus ? `/hostels?category=featured&campus=${encodeURIComponent(effectiveCampus)}` : '/hostels?category=featured'}
                   className="inline-flex items-center justify-center gap-1.5 text-xs text-white font-medium bg-[#0f3a98] hover:bg-[#0a2666] px-4 py-1.5 rounded-full shrink-0 border border-[#0a2666] shadow-xs transition active:scale-95 whitespace-nowrap"
                 >
                   <span>View All</span>
@@ -455,10 +475,10 @@ export default function HomePage() {
             <div className="flex flex-col items-center text-center sm:flex-row sm:items-center sm:justify-between sm:text-left gap-2.5 sm:gap-3 mb-4">
               <div className="min-w-0 flex flex-col items-center sm:items-start">
                 <h2 className="text-[19px] sm:text-[21px] font-semibold text-[#0f3a98] tracking-tight text-center sm:text-left leading-tight">
-                  {filters.campus ? `Just For You • ${filters.campus}` : 'Just For You'}
+                  {effectiveCampus ? `Just For You • ${effectiveCampus}` : 'Just For You'}
                 </h2>
-                <p className="text-[14px] sm:text-[15px] text-slate-500 font-normal mt-1 text-center sm:text-left leading-snug">
-                  {campusBrokerRoomCards.length} curated rooms matched to your campus &amp; budget
+                <p className="text-[13px] sm:text-[14px] text-slate-500 font-normal mt-1 max-w-md text-center sm:text-left leading-snug">
+                  Hostels picked for your campus &amp; budget
                 </p>
               </div>
 
@@ -472,7 +492,7 @@ export default function HomePage() {
                 )}
 
                 <Link
-                  href={filters.campus ? `/hostels?category=just-for-you&campus=${encodeURIComponent(filters.campus)}` : '/hostels?category=just-for-you'}
+                  href={effectiveCampus ? `/hostels?category=just-for-you&campus=${encodeURIComponent(effectiveCampus)}` : '/hostels?category=just-for-you'}
                   className="inline-flex items-center justify-center gap-1.5 text-xs text-white font-medium bg-[#0f3a98] hover:bg-[#0a2666] px-4 py-1.5 rounded-full shrink-0 border border-[#0a2666] shadow-xs transition active:scale-95 whitespace-nowrap"
                 >
                   <span>View All</span>
@@ -507,7 +527,7 @@ export default function HomePage() {
                 <button
                   onClick={() => setFilters({
                     q: '',
-                    campus: '',
+                    campus: lockedStudentCampus || '',
                     area: '',
                     roomType: '',
                     minPrice: 0,
@@ -547,8 +567,8 @@ export default function HomePage() {
                 <h2 className="text-[19px] sm:text-[21px] font-semibold text-[#0f3a98] tracking-tight text-center sm:text-left leading-tight">
                   Hostels Added by Custodians
                 </h2>
-                <p className="text-[14px] sm:text-[15px] text-slate-500 font-normal mt-1 line-clamp-1 sm:line-clamp-none max-w-2xl text-center sm:text-left leading-snug">
-                  {custodianAddedRoomCards.length} official room cards — unlock direct custodian phone, WhatsApp & walk-in address with no broker
+                <p className="text-[13px] sm:text-[14px] text-slate-500 font-normal mt-1 max-w-md text-center sm:text-left leading-snug">
+                  Direct listings from verified custodians — no broker
                 </p>
               </div>
 
@@ -560,7 +580,7 @@ export default function HomePage() {
                 </div>
 
                 <Link
-                  href="/hostels?category=custodians"
+                  href={effectiveCampus ? `/hostels?category=custodians&campus=${encodeURIComponent(effectiveCampus)}` : '/hostels?category=custodians'}
                   className="inline-flex items-center justify-center gap-1.5 text-xs text-white font-medium bg-[#0f3a98] hover:bg-[#0a2666] px-4 py-1.5 rounded-full shrink-0 border border-[#0a2666] shadow-xs transition active:scale-95 whitespace-nowrap"
                 >
                   <span>View All</span>

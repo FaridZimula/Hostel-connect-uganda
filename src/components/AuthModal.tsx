@@ -32,7 +32,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
 
-  // Register fields
+  // Register fields (3-step wizard to keep mobile view spacious and uncluttered)
+  const [registerStep, setRegisterStep] = useState<1 | 2 | 3>(1);
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPhone, setRegPhone] = useState('');
@@ -41,8 +42,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
   const [role, setRole] = useState<UserRole>('student');
   const [university, setUniversity] = useState('Makerere University');
   const [course, setCourse] = useState('');
-  const [businessName, setBusinessName] = useState('');
-  const [idNumber, setIdNumber] = useState('');
+  const [operatingArea, setOperatingArea] = useState('');
+  const [experienceLevel, setExperienceLevel] = useState('1 – 2 years');
 
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -51,6 +52,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
   React.useEffect(() => {
     if (isOpen) {
       setMode(initialMode);
+      setRegisterStep(1);
       setRecoverStep('request');
       setRecoverSuccess('');
       setError('');
@@ -85,18 +87,51 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
     }
   };
 
+  const handleNextRegisterStep = () => {
+    setError('');
+    if (registerStep === 1) {
+      if (!regName.trim()) {
+        setError('Please enter your full name to continue');
+        return;
+      }
+      setRegisterStep(2);
+      return;
+    }
+    if (registerStep === 2) {
+      if (!regEmail.trim() || !regEmail.includes('@') || !regEmail.includes('.')) {
+        setError('Please enter a valid email address for notifications and account access');
+        return;
+      }
+      if (role !== 'student' && (!regPhone.trim() || regPhone.replace(/\D/g, '').length < 9)) {
+        setError('Please enter your active WhatsApp phone number so clients and Admin can reach you');
+        return;
+      }
+      if (!regPassword.trim() || regPassword.trim().length < 6) {
+        setError('Please create a password of at least 6 characters');
+        return;
+      }
+      setRegisterStep(3);
+    }
+  };
+
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (registerStep < 3) {
+      handleNextRegisterStep();
+      return;
+    }
     if (!regName.trim()) {
       setError('Please provide your full name');
+      setRegisterStep(1);
       return;
     }
-    if (!regEmail.trim()) {
-      setError('Please provide your email address for Google sign-in and account access');
-      return;
-    }
-    if (!regEmail.includes('@') || !regEmail.includes('.')) {
+    if (!regEmail.trim() || !regEmail.includes('@') || !regEmail.includes('.')) {
       setError('Please enter a valid email address');
+      setRegisterStep(2);
+      return;
+    }
+    if (role !== 'student' && !operatingArea.trim()) {
+      setError('Please enter your operating area or neighborhood');
       return;
     }
 
@@ -110,10 +145,9 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
       phoneOrEmail: regEmail.trim(),
       password: regPassword,
       role,
-      university: role === 'student' ? university : undefined,
-      course: role === 'student' ? course : undefined,
-      businessName: role !== 'student' ? businessName : undefined,
-      idNumber: role !== 'student' ? idNumber : undefined
+      university: university,
+      course: role === 'student' ? course : experienceLevel,
+      businessName: role !== 'student' ? operatingArea.trim() || undefined : undefined,
     });
 
     setLoading(false);
@@ -242,7 +276,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
             </button>
             <button
               type="button"
-              onClick={() => { setMode('register'); setError(''); }}
+              onClick={() => { setMode('register'); setRegisterStep(1); setError(''); }}
               className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-all ${
                 mode === 'register'
                   ? 'bg-[#0f3a98] text-white shadow-sm'
@@ -589,206 +623,339 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
               </button>
             </div>
           ) : (
-            /* ================= REGISTER MODE (NO GOOGLE BUTTON, COLLECTS EMAIL) ================= */
-            <form onSubmit={handleRegister} className="space-y-3.5">
-              {/* Full Name */}
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Full Name</label>
-                <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
-                    <FaIcon icon="fa-solid fa-id-card" className="text-xs" />
+            /* ================= REGISTER MODE (3-STEP WIZARD) ================= */
+            <form onSubmit={handleRegister} className="space-y-4">
+              {/* Step Progress Bar */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-medium">
+                  <span className="text-[#0f3a98]">
+                    Step {registerStep} of 3 •{' '}
+                    {registerStep === 1
+                      ? 'Account Role & Name'
+                      : registerStep === 2
+                        ? 'Contact & Password'
+                        : role === 'student'
+                          ? 'University Details'
+                          : 'Campus & Location'}
                   </span>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Mary Atuhaire"
-                    value={regName}
-                    onChange={e => setRegName(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f3a98] font-normal"
-                  />
+                  <span className="text-slate-400">{Math.round((registerStep / 3) * 100)}%</span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[1, 2, 3].map(step => (
+                    <div
+                      key={step}
+                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                        step <= registerStep ? 'bg-[#0f3a98]' : 'bg-slate-200'
+                      }`}
+                    />
+                  ))}
                 </div>
               </div>
 
-              {/* Role Picker */}
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1.5">I am joining as a</label>
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setRole('student')}
-                    className={`p-2.5 rounded-xl border text-xs font-medium flex flex-col items-center gap-1.5 transition-all ${
-                      role === 'student'
-                        ? 'border-[#0f3a98] bg-[#0f3a98] text-white shadow-sm'
-                        : 'border-slate-200 text-slate-600 hover:border-slate-300 bg-white'
-                    }`}
-                  >
-                    <FaIcon
-                      icon="fa-solid fa-graduation-cap"
-                      className={`text-sm ${role === 'student' ? 'text-white' : 'text-slate-500'}`}
-                    />
-                    <span>Student</span>
-                  </button>
+              {/* STEP 1: Role Picker & Full Name */}
+              {registerStep === 1 && (
+                <div className="space-y-4 animate-in fade-in duration-200">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">I am joining as a</label>
+                    <div className="grid grid-cols-3 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setRole('student')}
+                        className={`p-3 rounded-xl border text-xs font-medium flex flex-col items-center gap-1.5 transition-all ${
+                          role === 'student'
+                            ? 'border-[#0f3a98] bg-[#0f3a98] text-white shadow-sm'
+                            : 'border-slate-200 text-slate-600 hover:border-slate-300 bg-white'
+                        }`}
+                      >
+                        <FaIcon
+                          icon="fa-solid fa-graduation-cap"
+                          className={`text-sm ${role === 'student' ? 'text-white' : 'text-slate-500'}`}
+                        />
+                        <span>Student</span>
+                      </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setRole('custodian')}
-                    className={`p-2.5 rounded-xl border text-xs font-medium flex flex-col items-center gap-1.5 transition-all ${
-                      role === 'custodian'
-                        ? 'border-[#0f3a98] bg-[#0f3a98] text-white shadow-sm'
-                        : 'border-slate-200 text-slate-600 hover:border-slate-300 bg-white'
-                    }`}
-                  >
-                    <FaIcon
-                      icon="fa-solid fa-hotel"
-                      className={`text-sm ${role === 'custodian' ? 'text-white' : 'text-slate-500'}`}
-                    />
-                    <span>Custodian</span>
-                  </button>
+                      <button
+                        type="button"
+                        onClick={() => setRole('custodian')}
+                        className={`p-3 rounded-xl border text-xs font-medium flex flex-col items-center gap-1.5 transition-all ${
+                          role === 'custodian'
+                            ? 'border-[#0f3a98] bg-[#0f3a98] text-white shadow-sm'
+                            : 'border-slate-200 text-slate-600 hover:border-slate-300 bg-white'
+                        }`}
+                      >
+                        <FaIcon
+                          icon="fa-solid fa-hotel"
+                          className={`text-sm ${role === 'custodian' ? 'text-white' : 'text-slate-500'}`}
+                        />
+                        <span>Custodian</span>
+                      </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setRole('broker')}
-                    className={`p-2.5 rounded-xl border text-xs font-medium flex flex-col items-center gap-1.5 transition-all ${
-                      role === 'broker'
-                        ? 'border-[#0f3a98] bg-[#0f3a98] text-white shadow-sm'
-                        : 'border-slate-200 text-slate-600 hover:border-slate-300 bg-white'
-                    }`}
-                  >
-                    <FaIcon
-                      icon="fa-solid fa-handshake"
-                      className={`text-sm ${role === 'broker' ? 'text-white' : 'text-slate-500'}`}
-                    />
-                    <span>Broker</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Email Address (Used for Google Authentication later) */}
-              <div>
-                <div className="flex justify-between items-center mb-1">
-                  <label className="block text-xs font-medium text-slate-700">Email Address</label>
-                  <span className="text-[11px] text-[#0f3a98] font-normal">Used for Google sign-in</span>
-                </div>
-                <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
-                    <FaIcon icon="fa-solid fa-envelope" className="text-xs" />
-                  </span>
-                  <input
-                    type="email"
-                    required
-                    placeholder="e.g. name@gmail.com or student@mak.ac.ug"
-                    value={regEmail}
-                    onChange={e => setRegEmail(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f3a98] font-normal bg-white"
-                  />
-                </div>
-              </div>
-
-              {/* Phone Number (Optional / Direct Contact) */}
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Uganda Phone Number
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
-                    <FaIcon icon="fa-solid fa-phone" className="text-xs" />
-                  </span>
-                  <input
-                    type="text"
-                    placeholder="e.g. +256 700 000 000 (for WhatsApp & calls)"
-                    value={regPhone}
-                    onChange={e => setRegPhone(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f3a98] font-normal bg-white"
-                  />
-                </div>
-              </div>
-
-              {/* Password */}
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Password</label>
-                <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
-                    <FaIcon icon="fa-solid fa-lock" className="text-xs" />
-                  </span>
-                  <input
-                    type={showRegPassword ? 'text' : 'password'}
-                    placeholder="Create a password"
-                    value={regPassword}
-                    onChange={e => setRegPassword(e.target.value)}
-                    className="w-full pl-9 pr-10 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f3a98] font-normal bg-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowRegPassword(!showRegPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
-                    title={showRegPassword ? 'Hide password' : 'Show password'}
-                  >
-                    <FaIcon
-                      icon={showRegPassword ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye'}
-                      className="text-xs"
-                    />
-                  </button>
-                </div>
-              </div>
-
-              {/* Student specific fields */}
-              {role === 'student' ? (
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">University & Course</label>
-                  <div className="space-y-2">
-                    <BoundedSelect
-                      value={university}
-                      onChange={setUniversity}
-                      className="text-sm"
-                      buttonClassName="rounded-xl border-slate-300"
-                      options={[
-                        { value: 'Makerere University', label: 'Makerere University' },
-                        { value: 'MUBS', label: 'MUBS (Makerere Business School)' },
-                        { value: 'Kyambogo University', label: 'Kyambogo University' },
-                        { value: 'Uganda Christian University', label: 'Uganda Christian University (UCU)' },
-                        { value: 'KIU', label: 'KIU (Kampala International University)' },
-                      ]}
-                    />
-                    <input
-                      type="text"
-                      placeholder="Course name (e.g. B. Education)"
-                      value={course}
-                      onChange={e => setCourse(e.target.value)}
-                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f3a98] font-normal"
-                    />
+                      <button
+                        type="button"
+                        onClick={() => setRole('broker')}
+                        className={`p-3 rounded-xl border text-xs font-medium flex flex-col items-center gap-1.5 transition-all ${
+                          role === 'broker'
+                            ? 'border-[#0f3a98] bg-[#0f3a98] text-white shadow-sm'
+                            : 'border-slate-200 text-slate-600 hover:border-slate-300 bg-white'
+                        }`}
+                      >
+                        <FaIcon
+                          icon="fa-solid fa-handshake"
+                          className={`text-sm ${role === 'broker' ? 'text-white' : 'text-slate-500'}`}
+                        />
+                        <span>Broker</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Business Name & NIN / ID</label>
-                  <div className="space-y-2">
-                    <input
-                      type="text"
-                      placeholder="Hostel or Agency Business Name"
-                      value={businessName}
-                      onChange={e => setBusinessName(e.target.value)}
-                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f3a98] font-normal"
-                    />
-                    <input
-                      type="text"
-                      placeholder="National ID Number (NIN)"
-                      value={idNumber}
-                      onChange={e => setIdNumber(e.target.value)}
-                      className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f3a98] font-normal"
-                    />
+
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Full Name</label>
+                    <div className="relative">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                        <FaIcon icon="fa-solid fa-id-card" className="text-xs" />
+                      </span>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Mary Atuhaire"
+                        value={regName}
+                        onChange={e => setRegName(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f3a98] font-normal"
+                      />
+                    </div>
                   </div>
                 </div>
               )}
 
-              {/* Submit Button */}
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-2.5 rounded-xl bg-[#0f3a98] hover:bg-[#0a2666] text-white font-medium text-sm shadow-md transition flex items-center justify-center gap-2 mt-2"
-              >
-                <span>{loading ? 'Creating Account...' : 'Create Account'}</span>
-                <FaIcon icon="fa-solid fa-arrow-right" className="text-xs text-white" />
-              </button>
+              {/* STEP 2: Email, Phone & Password */}
+              {registerStep === 2 && (
+                <div className="space-y-3.5 animate-in fade-in duration-200">
+                  <div>
+                    <div className="flex justify-between items-center mb-1">
+                      <label className="block text-xs font-medium text-slate-700">
+                        {role === 'student' ? 'Email Address' : 'Communication Email'}
+                      </label>
+                      <span className="text-[11px] text-[#0f3a98] font-normal">
+                        {role === 'student' ? 'Used for Google sign-in' : 'Booking & payout alerts'}
+                      </span>
+                    </div>
+                    <div className="relative">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                        <FaIcon icon="fa-solid fa-envelope" className="text-xs" />
+                      </span>
+                      <input
+                        type="email"
+                        required
+                        placeholder={
+                          role === 'student'
+                            ? 'e.g. name@gmail.com or student@mak.ac.ug'
+                            : 'Email where you receive client requests'
+                        }
+                        value={regEmail}
+                        onChange={e => setRegEmail(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f3a98] font-normal bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between items-center mb-1">
+                      <label className="block text-xs font-medium text-slate-700">
+                        {role === 'student' ? 'Uganda Phone Number' : 'WhatsApp & Phone Number'}
+                      </label>
+                      {role !== 'student' && (
+                        <span className="text-[11px] text-emerald-700 font-medium">Required</span>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                        <FaIcon
+                          icon={role === 'student' ? 'fa-solid fa-phone' : 'fa-brands fa-whatsapp'}
+                          className={`text-xs ${role !== 'student' ? 'text-emerald-600' : ''}`}
+                        />
+                      </span>
+                      <input
+                        type="text"
+                        required={role !== 'student'}
+                        placeholder={
+                          role === 'student'
+                            ? 'e.g. +256 700 000 000 (for WhatsApp & calls)'
+                            : 'e.g. 0770 000 000 (Active WhatsApp number)'
+                        }
+                        value={regPhone}
+                        onChange={e => setRegPhone(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f3a98] font-normal bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Create Password (min 6 characters)
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                        <FaIcon icon="fa-solid fa-lock" className="text-xs" />
+                      </span>
+                      <input
+                        type={showRegPassword ? 'text' : 'password'}
+                        required
+                        minLength={6}
+                        placeholder="Create a password"
+                        value={regPassword}
+                        onChange={e => setRegPassword(e.target.value)}
+                        className="w-full pl-9 pr-10 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f3a98] font-normal bg-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowRegPassword(!showRegPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                        title={showRegPassword ? 'Hide password' : 'Show password'}
+                      >
+                        <FaIcon
+                          icon={showRegPassword ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye'}
+                          className="text-xs"
+                        />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* STEP 3: Role-Specific Campus Details */}
+              {registerStep === 3 && (
+                <div className="space-y-3.5 animate-in fade-in duration-200">
+                  {role === 'student' ? (
+                    <>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">Your University</label>
+                        <BoundedSelect
+                          value={university}
+                          onChange={setUniversity}
+                          className="text-sm"
+                          buttonClassName="rounded-xl border-slate-300"
+                          options={[
+                            { value: 'Makerere University', label: 'Makerere University' },
+                            { value: 'MUBS', label: 'MUBS (Makerere Business School)' },
+                            { value: 'Kyambogo University', label: 'Kyambogo University' },
+                            { value: 'Uganda Christian University', label: 'Uganda Christian University (UCU)' },
+                            { value: 'KIU', label: 'KIU (Kampala International University)' },
+                          ]}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">Course Name</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. B. Science in Computer Science"
+                          value={course}
+                          onChange={e => setCourse(e.target.value)}
+                          className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f3a98] font-normal"
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Primary Campus You Serve
+                        </label>
+                        <BoundedSelect
+                          value={university}
+                          onChange={setUniversity}
+                          className="text-sm"
+                          buttonClassName="rounded-xl border-slate-300"
+                          options={[
+                            { value: 'Makerere University', label: 'Makerere University' },
+                            { value: 'MUBS', label: 'MUBS (Makerere Business School)' },
+                            { value: 'Kyambogo University', label: 'Kyambogo University' },
+                            { value: 'Uganda Christian University', label: 'Uganda Christian University (UCU)' },
+                            { value: 'KIU', label: 'KIU (Kampala International University)' },
+                          ]}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Operating Area / Location
+                        </label>
+                        <div className="relative">
+                          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                            <FaIcon icon="fa-solid fa-location-dot" className="text-xs" />
+                          </span>
+                          <input
+                            type="text"
+                            required
+                            placeholder={
+                              role === 'custodian'
+                                ? 'e.g. Kikoni, Banda, Nakawa, Mukono...'
+                                : 'e.g. Kikoni & Wandegeya, Banda, Kansanga...'
+                            }
+                            value={operatingArea}
+                            onChange={e => setOperatingArea(e.target.value)}
+                            className="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f3a98] font-normal bg-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Experience in Student Housing
+                        </label>
+                        <BoundedSelect
+                          value={experienceLevel}
+                          onChange={setExperienceLevel}
+                          className="text-sm"
+                          buttonClassName="rounded-xl border-slate-300"
+                          options={[
+                            { value: 'Less than 1 year', label: 'Less than 1 year' },
+                            { value: '1 – 2 years', label: '1 – 2 years' },
+                            { value: '3 – 5 years', label: '3 – 5 years' },
+                            { value: '5+ years', label: '5+ years' },
+                          ]}
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* Navigation & Submit Buttons */}
+              <div className="flex items-center gap-2 pt-1">
+                {registerStep > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError('');
+                      setRegisterStep(prev => (prev === 3 ? 2 : 1));
+                    }}
+                    className="px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium text-sm transition flex items-center justify-center gap-1.5 shrink-0"
+                  >
+                    <FaIcon icon="fa-solid fa-arrow-left" className="text-xs" />
+                    <span>Back</span>
+                  </button>
+                )}
+
+                {registerStep < 3 ? (
+                  <button
+                    type="button"
+                    onClick={handleNextRegisterStep}
+                    className="flex-1 py-2.5 rounded-xl bg-[#0f3a98] hover:bg-[#0a2666] text-white font-medium text-sm shadow-md transition flex items-center justify-center gap-2"
+                  >
+                    <span>Continue</span>
+                    <FaIcon icon="fa-solid fa-arrow-right" className="text-xs text-white" />
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="flex-1 py-2.5 rounded-xl bg-[#0f3a98] hover:bg-[#0a2666] disabled:opacity-60 text-white font-medium text-sm shadow-md transition flex items-center justify-center gap-2"
+                  >
+                    <span>{loading ? 'Creating Account...' : 'Create Account'}</span>
+                    <FaIcon icon="fa-solid fa-check" className="text-xs text-[#ffbe00]" />
+                  </button>
+                )}
+              </div>
             </form>
           )}
 

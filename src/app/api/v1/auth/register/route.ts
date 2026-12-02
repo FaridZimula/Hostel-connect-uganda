@@ -1,21 +1,19 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
-import { ensurePostgresHydrated, syncUserToPostgres } from '@/lib/pg-sync';
 import { getDatabase } from '@/lib/data-store';
 import { attachSessionCookie, signSessionToken } from '@/lib/auth-server';
 import { User, UserRole } from '@/types';
 
 export async function POST(request: Request) {
   try {
-    await ensurePostgresHydrated();
     const data = await request.json();
 
     const emailVal =
       data.email ||
       (data.phoneOrEmail && data.phoneOrEmail.includes('@') ? data.phoneOrEmail.trim() : undefined);
     const rawPhone =
-      data.phone ||
+      (data.phone && String(data.phone).trim()) ||
       (data.phoneOrEmail && !data.phoneOrEmail.includes('@')
         ? data.phoneOrEmail.trim()
         : `+256700${Date.now().toString().slice(-6)}`);
@@ -24,41 +22,70 @@ export async function POST(request: Request) {
     const validRoles: UserRole[] = ['student', 'broker', 'custodian'];
     const role: UserRole = validRoles.includes(data.role) ? data.role : 'student';
 
-    if (emailVal) {
-      const existingByEmail = await prisma.user.findFirst({
-        where: { email: { equals: emailVal, mode: 'insensitive' } },
-      });
-      if (existingByEmail) {
-        return NextResponse.json(
-          { success: false, error: 'An account with this email already exists. Please sign in.' },
-          { status: 409 }
-        );
-      }
+    // Run duplicate check & password hash in parallel for fastest possible response
+    const [existingByEmail, existingByPhone, passwordHash] = await Promise.all([
+      emailVal
+        ? prisma.user.findFirst({
+            where: { email: { equals: emailVal, mode: 'insensitive' } },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+      prisma.user.findUnique({
+        where: { phone: rawPhone },
+        select: { id: true },
+      }),
+      data.password ? bcrypt.hash(String(data.password), 8) : Promise.resolve(undefined),
+    ]);
+
+    if (existingByEmail) {
+      return NextResponse.json(
+        { success: false, error: 'An account with this email already exists. Please sign in.' },
+        { status: 409 }
+      );
     }
 
-    const passwordHash = data.password ? await bcrypt.hash(String(data.password), 10) : undefined;
+    const finalPhone = existingByPhone ? `${rawPhone}_${Date.now().toString().slice(-4)}` : rawPhone;
+    const now = new Date();
+
+    const created = await prisma.user.create({
+      data: {
+        id: `usr_${Date.now()}`,
+        phone: finalPhone,
+        email: emailVal || null,
+        passwordHash: passwordHash || null,
+        name: (data.name || 'Campus Member').trim(),
+        role,
+        status: 'active',
+        isVerified: true,
+        university: data.university || null,
+        course: data.course || null,
+        businessName: data.businessName || null,
+        idNumber: data.idNumber || null,
+        createdAt: now,
+      },
+    });
 
     const newUser: User = {
-      id: `usr_${Date.now()}`,
-      phone: rawPhone,
-      email: emailVal,
-      name: (data.name || 'Campus Member').trim(),
-      role,
+      id: created.id,
+      phone: created.phone,
+      email: created.email ?? undefined,
+      name: created.name,
+      role: created.role as UserRole,
       status: 'active',
-      isVerified: true,
-      university: data.university,
-      course: data.course,
-      businessName: data.businessName,
-      idNumber: data.idNumber,
-      createdAt: new Date().toISOString(),
+      isVerified: created.isVerified,
+      university: created.university ?? undefined,
+      course: created.course ?? undefined,
+      businessName: created.businessName ?? undefined,
+      idNumber: created.idNumber ?? undefined,
+      createdAt: created.createdAt.toISOString(),
     };
 
+    // Keep local in-memory cache warm without blocking on full DB hydration
     const db = getDatabase();
     db.users.push(newUser);
-    await syncUserToPostgres(newUser, passwordHash);
 
     const token = await signSessionToken(newUser.id, newUser.role);
-    const res = NextResponse.json({ success: true, user: newUser });
+    const res = NextResponse.json({ success: true, user: newUser, token });
     attachSessionCookie(res, token);
     return res;
   } catch (err: any) {

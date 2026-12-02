@@ -9,7 +9,10 @@ export async function GET() {
       orderBy: [{ order: 'asc' }, { createdAt: 'desc' }],
     });
 
-    return NextResponse.json({ success: true, flyers });
+    return NextResponse.json(
+      { success: true, flyers },
+      { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+    );
   } catch (err: any) {
     return NextResponse.json(
       { success: false, error: err?.message || 'Failed to load Uni Market flyers' },

@@ -74,3 +74,122 @@ export async function sendPasswordResetEmail(params: {
   }
 }
 
+async function sendGenericHtmlEmail(params: {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+}): Promise<{ sent: boolean; error?: string }> {
+  const smtpUser = cleanEnv(process.env.SMTP_USER) || 'hostelconnectuganda@gmail.com';
+  const smtpPass = cleanEnv(process.env.SMTP_PASS);
+  const smtpHost = cleanEnv(process.env.SMTP_HOST) || 'smtp.gmail.com';
+  const smtpPort = Number(cleanEnv(process.env.SMTP_PORT) || '465');
+
+  if (!smtpPass || !params.to) {
+    return { sent: false, error: 'SMTP or recipient email not configured.' };
+  }
+
+  try {
+    const transporter = nodemailer.createTransport({
+      host: smtpHost,
+      port: smtpPort,
+      secure: smtpPort === 465,
+      auth: { user: smtpUser, pass: smtpPass },
+    });
+
+    await transporter.sendMail({
+      from: `"Hostel Connect Uganda" <${smtpUser}>`,
+      to: params.to,
+      subject: params.subject,
+      text: params.text,
+      html: params.html,
+    });
+    return { sent: true };
+  } catch (err: any) {
+    console.error('Failed to send email:', err);
+    return { sent: false, error: err?.message || 'Email delivery failed' };
+  }
+}
+
+export async function sendBrokerInspectionEmail(params: {
+  to: string;
+  brokerName: string;
+  studentName: string;
+  studentPhone?: string;
+  hostelName: string;
+  campus: string;
+  area: string;
+  meetingDate: string;
+  meetingTime: string;
+  meetingLocation: string;
+  feeUgx: number;
+  paymentStatus: string;
+  ref: string;
+}) {
+  const feeText = `UGX ${params.feeUgx.toLocaleString()}`;
+  const payLabel =
+    params.paymentStatus === 'paid'
+      ? `Paid via Mobile Money (${feeText})`
+      : `Pay on Tour (${feeText})`;
+
+  return sendGenericHtmlEmail({
+    to: params.to,
+    subject: `New Inspection Request: ${params.hostelName} (${params.meetingDate} at ${params.meetingTime})`,
+    text: `Hello ${params.brokerName},\n\nYou have a new hostel inspection request on Hostel Connect Uganda!\n\nBooking Ref: ${params.ref}\nHostel: ${params.hostelName} (${params.area}, ${params.campus})\nStudent: ${params.studentName}${params.studentPhone ? ` (${params.studentPhone})` : ''}\nDate & Time: ${params.meetingDate} at ${params.meetingTime}\nMeetup Spot: ${params.meetingLocation}\nPayment: ${payLabel}\n\nOpen your Broker Portal to view and manage this request.\n\n— Hostel Connect Uganda (Support: 0793919128)`,
+    html: `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 540px; margin: 0 auto; padding: 24px; background: #f8faff; border-radius: 16px; border: 1px solid #e2e8f0;">
+        <h2 style="color: #0f3a98; margin: 0 0 6px; font-size: 20px;">New Inspection Request</h2>
+        <p style="color: #64748b; font-size: 13px; margin: 0 0 18px;">Ref: <strong>${params.ref}</strong></p>
+        <div style="background: #ffffff; border-radius: 12px; padding: 20px; border: 1px solid #e2e8f0; font-size: 14px; color: #1e293b; line-height: 1.6;">
+          <p style="margin-top: 0;">Hello <strong>${params.brokerName}</strong>,</p>
+          <p>A student has booked an inspection with you through Hostel Connect Uganda:</p>
+          <ul style="padding-left: 18px; color: #334155;">
+            <li><strong>Hostel:</strong> ${params.hostelName} (${params.area}, ${params.campus})</li>
+            <li><strong>Student:</strong> ${params.studentName}${params.studentPhone ? ` • ${params.studentPhone}` : ''}</li>
+            <li><strong>Date &amp; Time:</strong> ${params.meetingDate} at ${params.meetingTime}</li>
+            <li><strong>Meetup Location:</strong> ${params.meetingLocation}</li>
+            <li><strong>Inspection Fee:</strong> ${payLabel}</li>
+          </ul>
+          <p style="margin-bottom: 0; color: #475569; font-size: 13px;">Sign in to your <strong>Broker Portal</strong> to confirm the meetup and track your wallet commissions.</p>
+        </div>
+        <p style="text-align: center; color: #94a3b8; font-size: 11px; margin-top: 16px;">Hostel Connect Uganda • Support: 0793919128</p>
+      </div>
+    `,
+  });
+}
+
+export async function sendBrokerWalletCreditEmail(params: {
+  to: string;
+  brokerName: string;
+  amountUgx: number;
+  newBalanceUgx: number;
+  reference: string;
+  note?: string;
+}) {
+  const amtText = `UGX ${params.amountUgx.toLocaleString()}`;
+  const balText = `UGX ${params.newBalanceUgx.toLocaleString()}`;
+
+  return sendGenericHtmlEmail({
+    to: params.to,
+    subject: `Commission Received: ${amtText} added to your Hostel Connect Wallet`,
+    text: `Hello ${params.brokerName},\n\nGood news! Hostel Connect Admin has credited ${amtText} to your Broker Wallet.\n\nReference: ${params.reference}\n${params.note ? `Note: ${params.note}\n` : ''}New Wallet Balance: ${balText}\n\nYou can withdraw your balance anytime to MTN MoMo or Airtel Money from your Broker Portal.\n\n— Hostel Connect Uganda`,
+    html: `
+      <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 540px; margin: 0 auto; padding: 24px; background: #f8faff; border-radius: 16px; border: 1px solid #e2e8f0;">
+        <h2 style="color: #0f3a98; margin: 0 0 6px; font-size: 20px;">Commission Credited to Your Wallet</h2>
+        <p style="color: #64748b; font-size: 13px; margin: 0 0 18px;">Ref: <strong>${params.reference}</strong></p>
+        <div style="background: #ffffff; border-radius: 12px; padding: 20px; border: 1px solid #e2e8f0; font-size: 14px; color: #1e293b; line-height: 1.6;">
+          <p style="margin-top: 0;">Hello <strong>${params.brokerName}</strong>,</p>
+          <p>Hostel Connect Admin has sent <strong style="color: #0f3a98;">${amtText}</strong> to your Broker Wallet.</p>
+          ${params.note ? `<p style="color: #475569; font-size: 13px;"><strong>Note:</strong> ${params.note}</p>` : ''}
+          <div style="background: #e8effc; border: 1px solid #bfdbfe; border-radius: 10px; padding: 12px 16px; margin: 16px 0; text-align: center;">
+            <div style="font-size: 12px; color: #475569;">New Available Wallet Balance</div>
+            <div style="font-size: 22px; font-weight: 700; color: #0f3a98;">${balText}</div>
+          </div>
+          <p style="margin-bottom: 0; color: #475569; font-size: 13px;">Open your <strong>Broker Portal → My Wallet</strong> anytime to withdraw to your MTN MoMo or Airtel Money number.</p>
+        </div>
+        <p style="text-align: center; color: #94a3b8; font-size: 11px; margin-top: 16px;">Hostel Connect Uganda • Support: 0793919128</p>
+      </div>
+    `,
+  });
+}
+

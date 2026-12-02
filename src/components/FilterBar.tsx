@@ -22,6 +22,7 @@ interface FilterBarProps {
   onChange: (filters: FilterState) => void;
   onReset: () => void;
   totalResults: number;
+  lockedCampus?: string;
   onDetectLocation?: () => void;
   locating?: boolean;
   detectedLocationLabel?: string | null;
@@ -32,6 +33,7 @@ export default function FilterBar({
   onChange,
   onReset,
   totalResults,
+  lockedCampus,
   onDetectLocation,
   locating = false,
   detectedLocationLabel = null,
@@ -106,20 +108,35 @@ export default function FilterBar({
           )}
         </div>
 
-        {/* Campus Dropdown */}
+        {/* Campus Dropdown (Locked to Student's University when signed in as a student) */}
         <div className="sm:col-span-3">
-          <CustomSelect
-            value={filters.campus}
-            onChange={val => onChange({ ...filters, campus: val })}
-            options={campusOptions}
-            icon="fa-solid fa-graduation-cap"
-            menuWidthClass="w-full min-w-[260px]"
-          />
+          {lockedCampus ? (
+            <div
+              title={`Showing hostels strictly for ${lockedCampus}`}
+              className="w-full h-[42px] px-3.5 rounded-xl border border-[#0f3a98]/30 bg-[#e8effc]/70 text-[#0f3a98] text-xs sm:text-sm font-medium flex items-center justify-between gap-2"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <FaIcon icon="fa-solid fa-graduation-cap" className="text-xs text-[#0f3a98] shrink-0" />
+                <span className="truncate">{lockedCampus}</span>
+              </span>
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#0f3a98] text-white shrink-0">
+                My Campus
+              </span>
+            </div>
+          ) : (
+            <CustomSelect
+              value={filters.campus}
+              onChange={val => onChange({ ...filters, campus: val })}
+              options={campusOptions}
+              icon="fa-solid fa-graduation-cap"
+              menuWidthClass="w-full min-w-[260px]"
+            />
+          )}
         </div>
 
         {/* Toggle Filters & Sort (In-Line, Same Height, Flush Full-Width) */}
         <div className="sm:col-span-4 flex items-center gap-2 w-full">
-          {onDetectLocation && (
+          {onDetectLocation && !lockedCampus && (
             <button
               type="button"
               onClick={onDetectLocation}
@@ -167,7 +184,7 @@ export default function FilterBar({
         </div>
       </div>
 
-      {detectedLocationLabel && (
+      {detectedLocationLabel && !lockedCampus && (
         <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
           <span className="flex items-center gap-2 font-medium">
             <FaIcon icon="fa-solid fa-location-dot" className="text-emerald-600" />
