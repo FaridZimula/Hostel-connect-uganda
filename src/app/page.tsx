@@ -357,6 +357,19 @@ export default function HomePage() {
     return list.slice(0, 12);
   }, [hostels, filters.roomType, effectiveCampus]);
 
+  // Flash Bookings Selection (Low-budget hostels UGX 300,000 - 600,000; section auto-hides if empty!)
+  const flashBookingCards = useMemo(() => {
+    const budgetHostels = filteredHostels.filter(
+      h =>
+        (h.approvalStatus || 'approved') === 'approved' &&
+        h.rooms?.some(r => r.rentUgx >= 300000 && r.rentUgx <= 600000)
+    );
+    return expandHostelsToRoomCards(budgetHostels, {
+      roomType: filters.roomType,
+      maxPrice: Math.min(filters.maxPrice, 600000),
+    }).filter(entry => entry.room && entry.room.rentUgx >= 300000 && entry.room.rentUgx <= 600000);
+  }, [filteredHostels, filters.roomType, filters.maxPrice]);
+
   return (
     <div className="min-h-screen flex flex-col font-sans">
       <Navbar
@@ -460,6 +473,50 @@ export default function HomePage() {
                   />
                 );
               })}
+            </div>
+          </div>
+        )}
+
+        {/* Flash Bookings Section (UGX 300k - 600k; completely hidden if no hostels qualify) */}
+        {flashBookingCards.length > 0 && !filters.q && (
+          <div id="flash-bookings" className="space-y-3 pt-2">
+            <div className="flex flex-col items-center text-center sm:flex-row sm:items-center sm:justify-between sm:text-left gap-2.5 sm:gap-3">
+              <div className="min-w-0 flex flex-col items-center sm:items-start">
+                <h2 className="text-[19px] sm:text-[21px] font-semibold text-[#0f3a98] tracking-tight text-center sm:text-left leading-tight">
+                  {effectiveCampus ? `Flash Bookings • ${effectiveCampus}` : 'Flash Bookings'}
+                </h2>
+                <p className="text-[13px] sm:text-[14px] text-slate-500 font-normal mt-1 max-w-md text-center sm:text-left leading-snug">
+                  Budget-friendly student rooms from UGX 300k to 600k
+                </p>
+              </div>
+
+              <div className="flex items-center justify-center sm:justify-end gap-2 shrink-0">
+                <div className="sm:hidden flex items-center justify-center gap-1.5 text-[11px] text-[#0f3a98] font-medium bg-[#e8effc] px-3 py-1.5 rounded-full shrink-0 border border-blue-200 whitespace-nowrap">
+                  <span>Swipe</span>
+                  <FaIcon icon="fa-solid fa-arrow-right" className="text-[10px]" />
+                </div>
+
+                <Link
+                  href={effectiveCampus ? `/hostels?category=flash-bookings&campus=${encodeURIComponent(effectiveCampus)}` : '/hostels?category=flash-bookings'}
+                  className="inline-flex items-center justify-center gap-1.5 text-xs text-white font-medium bg-[#0f3a98] hover:bg-[#0a2666] px-4 py-1.5 rounded-full shrink-0 border border-[#0a2666] shadow-xs transition active:scale-95 whitespace-nowrap"
+                >
+                  <span>View All</span>
+                  <FaIcon icon="fa-solid fa-arrow-right" className="text-[10px] text-[#ffbe00]" />
+                </Link>
+              </div>
+            </div>
+
+            <div className="flex overflow-x-auto gap-4 pb-4 pt-1 px-1 sm:px-0 scroll-smooth snap-x snap-mandatory">
+              {flashBookingCards.map(entry => (
+                <HostelCard
+                  key={`flash_${entry.cardKey}`}
+                  hostel={entry.hostel}
+                  room={entry.room}
+                  roomIndex={entry.roomIndex}
+                  isShortlisted={shortlist.includes(entry.hostel.id)}
+                  onToggleShortlist={handleToggleShortlist}
+                />
+              ))}
             </div>
           </div>
         )}

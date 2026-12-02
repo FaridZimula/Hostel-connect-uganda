@@ -14,7 +14,7 @@ import { useAuth } from '@/lib/auth-context';
 import { normalizeCampusName } from '@/lib/campus-gates';
 import { expandHostelsToRoomCards } from '@/lib/utils';
 
-type CategoryKey = 'all' | 'featured' | 'just-for-you' | 'custodians';
+type CategoryKey = 'all' | 'featured' | 'flash-bookings' | 'just-for-you' | 'custodians';
 
 const CATEGORY_META: Record<CategoryKey, { title: string; subtitle: string; badge: string }> = {
   all: {
@@ -26,6 +26,11 @@ const CATEGORY_META: Record<CategoryKey, { title: string; subtitle: string; badg
     title: 'Featured Hostels & Rooms',
     subtitle: 'Top-rated student rooms close to campus.',
     badge: 'Direct Custodian Verified',
+  },
+  'flash-bookings': {
+    title: 'Flash Bookings',
+    subtitle: 'Budget-friendly student rooms from UGX 300k to 600k.',
+    badge: 'Low Budget Deals',
   },
   'just-for-you': {
     title: 'Just For You',
@@ -46,7 +51,10 @@ function CategoryHostelsContent() {
 
   const rawCategory = (searchParams.get('category') || 'all').toLowerCase();
   const activeCategory: CategoryKey =
-    rawCategory === 'featured' || rawCategory === 'just-for-you' || rawCategory === 'custodians'
+    rawCategory === 'featured' ||
+    rawCategory === 'flash-bookings' ||
+    rawCategory === 'just-for-you' ||
+    rawCategory === 'custodians'
       ? rawCategory
       : 'all';
   const campusParam = searchParams.get('campus') || '';
@@ -86,6 +94,16 @@ function CategoryHostelsContent() {
     });
   };
 
+  const hasFlashBookings = useMemo(() => {
+    return hostels.some(h => {
+      if (h.approvalStatus === 'pending' || h.approvalStatus === 'rejected') return false;
+      if (effectiveCampus && !h.campus.toLowerCase().includes(effectiveCampus.toLowerCase())) {
+        return false;
+      }
+      return h.rooms?.some(r => r.rentUgx >= 300000 && r.rentUgx <= 600000);
+    });
+  }, [hostels, effectiveCampus]);
+
   const categoryHostels = useMemo(() => {
     return hostels.filter(h => {
       if (h.approvalStatus === 'pending' || h.approvalStatus === 'rejected') return false;
@@ -104,6 +122,9 @@ function CategoryHostelsContent() {
       }
 
       if (activeCategory === 'featured') return h.ratingAvg >= 4.5;
+      if (activeCategory === 'flash-bookings') {
+        return h.rooms?.some(r => r.rentUgx >= 300000 && r.rentUgx <= 600000);
+      }
       if (activeCategory === 'just-for-you') return h.status !== 'claimed';
       if (activeCategory === 'custodians') return h.status === 'claimed';
       return true;
@@ -111,8 +132,11 @@ function CategoryHostelsContent() {
   }, [hostels, activeCategory, effectiveCampus, searchQuery]);
 
   const roomCards = useMemo(() => {
-    const cards = expandHostelsToRoomCards(categoryHostels);
-    if (activeCategory === 'featured') {
+    let cards = expandHostelsToRoomCards(categoryHostels);
+    if (activeCategory === 'flash-bookings') {
+      cards = cards.filter(c => c.room && c.room.rentUgx >= 300000 && c.room.rentUgx <= 600000);
+      cards.sort((a, b) => (a.room?.rentUgx ?? Infinity) - (b.room?.rentUgx ?? Infinity));
+    } else if (activeCategory === 'featured') {
       cards.sort((a, b) => (b.hostel.ratingAvg || 0) - (a.hostel.ratingAvg || 0));
     }
     return cards;
@@ -177,6 +201,7 @@ function CategoryHostelsContent() {
               [
                 { key: 'all', label: 'All Hostels' },
                 { key: 'featured', label: 'Featured' },
+                ...(hasFlashBookings ? [{ key: 'flash-bookings' as CategoryKey, label: 'Flash Bookings' }] : []),
                 { key: 'just-for-you', label: 'Just For You' },
                 { key: 'custodians', label: 'Added by Custodians' },
               ] as { key: CategoryKey; label: string }[]

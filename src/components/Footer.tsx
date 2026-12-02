@@ -160,11 +160,6 @@ export default function Footer() {
                     </Link>
                   </li>
                   <li>
-                    <Link href="/download" className="hover:text-[#ffbe00] transition-colors">
-                      Download App
-                    </Link>
-                  </li>
-                  <li>
                     <a href="#safety" className="hover:text-[#ffbe00] transition-colors">
                       Safety Guide
                     </a>
