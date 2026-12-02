@@ -486,7 +486,7 @@ export default function HomePage() {
                   {effectiveCampus ? `Flash Bookings • ${effectiveCampus}` : 'Flash Bookings'}
                 </h2>
                 <p className="text-[13px] sm:text-[14px] text-slate-500 font-normal mt-1 max-w-md text-center sm:text-left leading-snug">
-                  Budget-friendly student rooms from UGX 300k to 600k
+                  Limited-time affordable rooms — book before they fill up
                 </p>
               </div>
 

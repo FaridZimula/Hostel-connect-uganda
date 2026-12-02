@@ -29,8 +29,8 @@ const CATEGORY_META: Record<CategoryKey, { title: string; subtitle: string; badg
   },
   'flash-bookings': {
     title: 'Flash Bookings',
-    subtitle: 'Budget-friendly student rooms from UGX 300k to 600k.',
-    badge: 'Low Budget Deals',
+    subtitle: 'Limited-time affordable rooms — book before they fill up.',
+    badge: 'Flash Deals',
   },
   'just-for-you': {
     title: 'Just For You',
