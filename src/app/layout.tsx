@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Poppins } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/lib/auth-context';
+import CookieConsentBanner from '@/components/CookieConsentBanner';
 
 const poppins = Poppins({
   weight: ['300', '400', '500', '600'],
@@ -40,6 +41,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-slate-50 flex flex-col antialiased text-slate-900 font-sans">
         <AuthProvider>
           {children}
+          <CookieConsentBanner />
         </AuthProvider>
       </body>
     </html>

@@ -432,13 +432,8 @@ export default function HomePage() {
                 </p>
               </div>
 
-              {/* Action Buttons: Mobile swipe hint + View All blue button */}
+              {/* Action Buttons: View All blue button */}
               <div className="flex items-center justify-center sm:justify-end gap-2 shrink-0">
-                <div className="sm:hidden flex items-center justify-center gap-1.5 text-[11px] text-[#0f3a98] font-medium bg-[#e8effc] px-3 py-1.5 rounded-full shrink-0 border border-blue-200 whitespace-nowrap">
-                  <span>Swipe</span>
-                  <FaIcon icon="fa-solid fa-arrow-right" className="text-[10px]" />
-                </div>
-
                 <Link
                   href={effectiveCampus ? `/hostels?category=featured&campus=${encodeURIComponent(effectiveCampus)}` : '/hostels?category=featured'}
                   className="inline-flex items-center justify-center gap-1.5 text-xs text-white font-medium bg-[#0f3a98] hover:bg-[#0a2666] px-4 py-1.5 rounded-full shrink-0 border border-[#0a2666] shadow-xs transition active:scale-95 whitespace-nowrap"
@@ -491,11 +486,6 @@ export default function HomePage() {
               </div>
 
               <div className="flex items-center justify-center sm:justify-end gap-2 shrink-0">
-                <div className="sm:hidden flex items-center justify-center gap-1.5 text-[11px] text-[#0f3a98] font-medium bg-[#e8effc] px-3 py-1.5 rounded-full shrink-0 border border-blue-200 whitespace-nowrap">
-                  <span>Swipe</span>
-                  <FaIcon icon="fa-solid fa-arrow-right" className="text-[10px]" />
-                </div>
-
                 <Link
                   href={effectiveCampus ? `/hostels?category=flash-bookings&campus=${encodeURIComponent(effectiveCampus)}` : '/hostels?category=flash-bookings'}
                   className="inline-flex items-center justify-center gap-1.5 text-xs text-white font-medium bg-[#0f3a98] hover:bg-[#0a2666] px-4 py-1.5 rounded-full shrink-0 border border-[#0a2666] shadow-xs transition active:scale-95 whitespace-nowrap"
@@ -540,14 +530,6 @@ export default function HomePage() {
               </div>
 
               <div className="flex items-center justify-center sm:justify-end gap-2 shrink-0 flex-wrap">
-                {/* Mobile swipe hint */}
-                {campusBrokerRoomCards.length > 0 && (
-                  <div className="sm:hidden flex items-center gap-1.5 text-[11px] text-[#0f3a98] font-medium bg-[#e8effc] px-3 py-1.5 rounded-full shrink-0 border border-blue-200 whitespace-nowrap">
-                    <span>Swipe</span>
-                    <FaIcon icon="fa-solid fa-arrow-right" className="text-[10px]" />
-                  </div>
-                )}
-
                 <Link
                   href={effectiveCampus ? `/hostels?category=just-for-you&campus=${encodeURIComponent(effectiveCampus)}` : '/hostels?category=just-for-you'}
                   className="inline-flex items-center justify-center gap-1.5 text-xs text-white font-medium bg-[#0f3a98] hover:bg-[#0a2666] px-4 py-1.5 rounded-full shrink-0 border border-[#0a2666] shadow-xs transition active:scale-95 whitespace-nowrap"
@@ -629,13 +611,8 @@ export default function HomePage() {
                 </p>
               </div>
 
-              {/* Action Buttons: Mobile swipe hint + View All blue button */}
+              {/* Action Buttons: View All blue button */}
               <div className="flex items-center justify-center sm:justify-end gap-2 shrink-0">
-                <div className="sm:hidden flex items-center justify-center gap-1.5 text-[11px] text-[#0f3a98] font-medium bg-[#e8effc] px-3 py-1.5 rounded-full shrink-0 border border-blue-200 whitespace-nowrap">
-                  <span>Swipe</span>
-                  <FaIcon icon="fa-solid fa-arrow-right" className="text-[10px]" />
-                </div>
-
                 <Link
                   href={effectiveCampus ? `/hostels?category=custodians&campus=${encodeURIComponent(effectiveCampus)}` : '/hostels?category=custodians'}
                   className="inline-flex items-center justify-center gap-1.5 text-xs text-white font-medium bg-[#0f3a98] hover:bg-[#0a2666] px-4 py-1.5 rounded-full shrink-0 border border-[#0a2666] shadow-xs transition active:scale-95 whitespace-nowrap"

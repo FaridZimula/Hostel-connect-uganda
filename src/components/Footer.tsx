@@ -72,7 +72,7 @@ export default function Footer() {
                   href="https://wa.me/256793919128"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-7 h-7 rounded-full bg-white/10 hover:bg-[#ffbe00] hover:text-[#0f3a98] text-white flex items-center justify-center text-xs transition"
+                  className="w-7 h-7 rounded-full bg-white hover:bg-[#ffbe00] text-[#0f3a98] flex items-center justify-center text-xs shadow-xs transition"
                   aria-label="WhatsApp"
                 >
                   <FaIcon icon="fa-brands fa-whatsapp" />
@@ -81,7 +81,7 @@ export default function Footer() {
                   href="https://twitter.com"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-7 h-7 rounded-full bg-white/10 hover:bg-[#ffbe00] hover:text-[#0f3a98] text-white flex items-center justify-center text-xs transition"
+                  className="w-7 h-7 rounded-full bg-white hover:bg-[#ffbe00] text-[#0f3a98] flex items-center justify-center text-xs shadow-xs transition"
                   aria-label="X (Twitter)"
                 >
                   <FaIcon icon="fa-brands fa-x-twitter" />
@@ -90,7 +90,7 @@ export default function Footer() {
                   href="https://facebook.com"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-7 h-7 rounded-full bg-white/10 hover:bg-[#ffbe00] hover:text-[#0f3a98] text-white flex items-center justify-center text-xs transition"
+                  className="w-7 h-7 rounded-full bg-white hover:bg-[#ffbe00] text-[#0f3a98] flex items-center justify-center text-xs shadow-xs transition"
                   aria-label="Facebook"
                 >
                   <FaIcon icon="fa-brands fa-facebook-f" />
@@ -99,7 +99,7 @@ export default function Footer() {
                   href="https://instagram.com"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-7 h-7 rounded-full bg-white/10 hover:bg-[#ffbe00] hover:text-[#0f3a98] text-white flex items-center justify-center text-xs transition"
+                  className="w-7 h-7 rounded-full bg-white hover:bg-[#ffbe00] text-[#0f3a98] flex items-center justify-center text-xs shadow-xs transition"
                   aria-label="Instagram"
                 >
                   <FaIcon icon="fa-brands fa-instagram" />
@@ -201,6 +201,10 @@ export default function Footer() {
               <span className="font-medium text-white">© 2026 Hostel Connect Uganda</span>
               <span>•</span>
               <span>Uganda Data Protection Act, 2019</span>
+              <span>•</span>
+              <Link href="/cookie-policy" className="text-[#ffbe00] hover:underline font-medium">
+                Cookie Policy
+              </Link>
             </div>
 
             <div className="flex items-center gap-1.5">

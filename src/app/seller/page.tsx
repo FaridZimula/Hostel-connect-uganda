@@ -1479,7 +1479,7 @@ export default function SellerPortalPage() {
 
             {/* Weekly Summary Banner */}
             <div className="p-5 sm:p-6 rounded-2xl bg-[#0f3a98] border border-[#0f3a98] text-white flex flex-col items-center justify-center text-center gap-2.5 shadow-sm">
-              <div className="w-10 h-10 rounded-xl bg-white/15 text-[#ffbe00] flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-white text-[#0f3a98] flex items-center justify-center shrink-0 shadow-xs">
                 <FaIcon icon="fa-solid fa-chart-line" className="text-sm" />
               </div>
               <div className="max-w-lg">
@@ -2034,7 +2034,7 @@ export default function SellerPortalPage() {
                 type="button"
                 onClick={() => setEditingHostel(null)}
                 aria-label="Close editor"
-                className="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition absolute right-3.5 top-3.5"
+                className="w-8 h-8 rounded-full bg-white hover:bg-blue-50 text-[#0f3a98] flex items-center justify-center shadow-xs transition absolute right-3.5 top-3.5"
               >
                 <FaIcon icon="fa-solid fa-xmark" className="text-xs" />
               </button>
@@ -2368,7 +2368,7 @@ export default function SellerPortalPage() {
                 type="button"
                 onClick={() => setAvatarModalOpen(false)}
                 aria-label="Close modal"
-                className="absolute top-3.5 right-3.5 w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition"
+                className="absolute top-3.5 right-3.5 w-7 h-7 rounded-full bg-white hover:bg-blue-50 text-[#0f3a98] flex items-center justify-center shadow-xs transition"
               >
                 <FaIcon icon="fa-solid fa-xmark" className="text-xs" />
               </button>

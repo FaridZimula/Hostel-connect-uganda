@@ -374,7 +374,7 @@ export default function HostelDetailPage() {
               )}
             </p>
 
-            {/* Price from + rooms available — Clean inline layout with zero wrapping */}
+            {/* Price from — Clean inline layout with zero wrapping */}
             <div className="flex items-center justify-between gap-2 pt-1">
               <div className="flex items-baseline gap-1.5 whitespace-nowrap min-w-0">
                 <span className="text-[19px] sm:text-2xl font-bold text-[#0f3a98] leading-none whitespace-nowrap">
@@ -384,11 +384,6 @@ export default function HostelDetailPage() {
                   / Per Semester
                 </span>
               </div>
-              {totalRooms > 0 && (
-                <span className="text-[11px] sm:text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 whitespace-nowrap shrink-0 leading-none">
-                  {totalRooms} left
-                </span>
-              )}
             </div>
 
             {/* Description */}
@@ -432,8 +427,8 @@ export default function HostelDetailPage() {
                         )}
                       </div>
                       {room.roomsAvailable > 0 ? (
-                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#ffbe00] text-[#0f3a98] shrink-0">
-                          {room.roomsAvailable} Left
+                        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                          Available
                         </span>
                       ) : (
                         <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 shrink-0">

@@ -130,7 +130,8 @@ export const INITIAL_USERS: User[] = [
   {
     id: 'usr_broker_brian',
     phone: '+256755888999',
-    name: 'Brian Kigozi (Campus Scout)',
+    name: 'Wakhungu Ben',
+    avatarUrl: '/5802984696961503515.jpg',
     role: 'broker',
     status: 'active',
     isVerified: true,
@@ -1141,7 +1142,7 @@ export const INITIAL_OFFERS: Offer[] = [
     id: 'off_dw_broker_brian',
     hostelId: 'hst_dreamworld',
     userId: 'usr_broker_brian',
-    userName: 'Brian Kigozi (Independent Broker)',
+    userName: 'Wakhungu Ben',
     userRole: 'broker',
     isVerified: true,
     isAuthorised: false,
@@ -1150,7 +1151,7 @@ export const INITIAL_OFFERS: Offer[] = [
     whatsapp: '+256755888999',
     status: 'active',
     notes: 'Can guide you to available rooms and introduce to caretaker.',
-    avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=256&q=80',
+    avatarUrl: '/5802984696961503515.jpg',
     residentType: 'communal',
     createdAt: '2026-01-18T14:30:00Z',
     responseRatePct: 88

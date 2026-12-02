@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import FaIcon from './FaIcon';
+import StudentBookingsCart from './StudentBookingsCart';
 
 interface NavbarProps {
   onOpenAuth?: (mode: 'login' | 'register') => void;
@@ -56,6 +57,9 @@ export default function Navbar({ onOpenAuth, shortlistCount = 0, onOpenCompare }
 
         {/* User Account / Login & Register Action */}
         <div className="flex items-center gap-2.5 shrink-0">
+          {/* Student Booked Hostels Cart (Only appears after booking a room) */}
+          <StudentBookingsCart />
+
           <Link
             href="/contact"
             className="hidden lg:inline-flex px-3 py-1.5 rounded-lg border border-slate-200 hover:border-[#0f3a98] text-slate-700 hover:text-[#0f3a98] text-xs font-medium transition items-center gap-1.5 whitespace-nowrap shrink-0"

@@ -151,7 +151,7 @@ export default function CompareModal({
                       {/* Row 6: Availability */}
                       <div className="h-9 flex items-center text-xs font-medium">
                         {available > 0 ? (
-                          <span className="text-[#0f3a98]">{available} vacant</span>
+                          <span className="text-emerald-700">Available</span>
                         ) : (
                           <span className="text-rose-600">Full</span>
                         )}
