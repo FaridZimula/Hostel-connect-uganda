@@ -65,6 +65,7 @@ function CategoryHostelsContent() {
   const [hostels, setHostels] = useState<Hostel[]>(INITIAL_HOSTELS);
   const [shortlist, setShortlist] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<'recommended' | 'price_asc' | 'price_desc' | 'rating'>('recommended');
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
 
@@ -135,12 +136,19 @@ function CategoryHostelsContent() {
     let cards = expandHostelsToRoomCards(categoryHostels);
     if (activeCategory === 'flash-bookings') {
       cards = cards.filter(c => c.room && c.room.rentUgx >= 300000 && c.room.rentUgx <= 600000);
+    }
+
+    if (sortBy === 'price_asc') {
       cards.sort((a, b) => (a.room?.rentUgx ?? Infinity) - (b.room?.rentUgx ?? Infinity));
-    } else if (activeCategory === 'featured') {
+    } else if (sortBy === 'price_desc') {
+      cards.sort((a, b) => (b.room?.rentUgx ?? 0) - (a.room?.rentUgx ?? 0));
+    } else if (sortBy === 'rating' || activeCategory === 'featured') {
       cards.sort((a, b) => (b.hostel.ratingAvg || 0) - (a.hostel.ratingAvg || 0));
+    } else if (activeCategory === 'flash-bookings') {
+      cards.sort((a, b) => (a.room?.rentUgx ?? Infinity) - (b.room?.rentUgx ?? Infinity));
     }
     return cards;
-  }, [categoryHostels, activeCategory]);
+  }, [categoryHostels, activeCategory, sortBy]);
 
   const meta = CATEGORY_META[activeCategory];
 
@@ -182,16 +190,30 @@ function CategoryHostelsContent() {
               </p>
             </div>
 
-            {/* Quick Search */}
-            <div className="relative w-full md:w-72 shrink-0">
-              <FaIcon icon="fa-solid fa-magnifying-glass" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filter by hostel, area, campus..."
-                className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0f3a98]"
-              />
+            {/* Quick Search + Price Sort */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto shrink-0">
+              <div className="relative w-full sm:w-64">
+                <FaIcon icon="fa-solid fa-magnifying-glass" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Filter by hostel, area..."
+                  className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0f3a98]"
+                />
+              </div>
+
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as 'recommended' | 'price_asc' | 'price_desc' | 'rating')}
+                aria-label="Sort hostels by price"
+                className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium text-[#0f3a98] focus:outline-none focus:ring-2 focus:ring-[#0f3a98] cursor-pointer"
+              >
+                <option value="recommended">Sort: Recommended</option>
+                <option value="price_asc">Price: Low to High</option>
+                <option value="price_desc">Price: High to Low</option>
+                <option value="rating">Top Rated</option>
+              </select>
             </div>
           </div>
 

@@ -354,8 +354,16 @@ export default function HomePage() {
       }
     });
 
+    if (filters.sort === 'price_asc') {
+      list.sort((a, b) => a.rentUgx - b.rentUgx);
+    } else if (filters.sort === 'price_desc') {
+      list.sort((a, b) => b.rentUgx - a.rentUgx);
+    } else if (filters.sort === 'rating') {
+      list.sort((a, b) => (b.hostel.ratingAvg || 0) - (a.hostel.ratingAvg || 0));
+    }
+
     return list.slice(0, 12);
-  }, [hostels, filters.roomType, effectiveCampus]);
+  }, [hostels, filters.roomType, filters.sort, effectiveCampus]);
 
   // Flash Bookings Selection (Low-budget hostels UGX 300,000 - 600,000; section auto-hides if empty!)
   const flashBookingCards = useMemo(() => {
@@ -364,11 +372,18 @@ export default function HomePage() {
         (h.approvalStatus || 'approved') === 'approved' &&
         h.rooms?.some(r => r.rentUgx >= 300000 && r.rentUgx <= 600000)
     );
-    return expandHostelsToRoomCards(budgetHostels, {
+    const cards = expandHostelsToRoomCards(budgetHostels, {
       roomType: filters.roomType,
       maxPrice: Math.min(filters.maxPrice, 600000),
     }).filter(entry => entry.room && entry.room.rentUgx >= 300000 && entry.room.rentUgx <= 600000);
-  }, [filteredHostels, filters.roomType, filters.maxPrice]);
+
+    if (filters.sort === 'price_asc') {
+      cards.sort((a, b) => (a.room?.rentUgx ?? Infinity) - (b.room?.rentUgx ?? Infinity));
+    } else if (filters.sort === 'price_desc') {
+      cards.sort((a, b) => (b.room?.rentUgx ?? 0) - (a.room?.rentUgx ?? 0));
+    }
+    return cards;
+  }, [filteredHostels, filters.roomType, filters.maxPrice, filters.sort]);
 
   return (
     <div className="min-h-screen flex flex-col font-sans">

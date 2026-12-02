@@ -35,10 +35,8 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  // Default to Mary (Student)
-  const [currentUser, setCurrentUser] = useState<User | null>(
-    () => INITIAL_USERS.find(u => u.role === 'student') || INITIAL_USERS[6] || INITIAL_USERS[0]
-  );
+  // Always start signed out (guest visitor) — never auto-login to a dummy account
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
 
   const PROFILE_OVERRIDES_KEY = 'hostel_connect_user_profiles';
 
@@ -70,17 +68,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
+    const DUMMY_USER_IDS = new Set([
+      'usr_student_mary',
+      'usr_custodian_olympia',
+      'usr_broker_brian',
+      'usr_admin_sarah',
+    ]);
+
     const saved = localStorage.getItem('hostel_connect_user');
     if (saved) {
       try {
         const parsed: User = JSON.parse(saved);
-        const override = parsed?.id ? getSavedProfileOverride(parsed.id) : null;
-        setCurrentUser(override ? { ...parsed, ...override } : parsed);
+        if (parsed?.id && DUMMY_USER_IDS.has(parsed.id)) {
+          // Clear legacy dummy demo accounts so visitors start cleanly signed out
+          localStorage.removeItem('hostel_connect_user');
+        } else if (parsed?.id) {
+          const override = getSavedProfileOverride(parsed.id);
+          setCurrentUser(override ? { ...parsed, ...override } : parsed);
+        }
       } catch (e) {}
     }
 
-    // Hydrate real session (e.g. after Google OAuth callback) from /api/v1/auth/me
-    fetch('/api/v1/auth/me')
+    // Hydrate real session (e.g. after Google OAuth callback or login) from /api/v1/auth/me
+    const bearer = localStorage.getItem('hc_session_bearer');
+    fetch('/api/v1/auth/me', {
+      headers: bearer ? { Authorization: `Bearer ${bearer}` } : undefined,
+    })
       .then(r => r.json())
       .then(data => {
         if (data?.success && data.user) {
