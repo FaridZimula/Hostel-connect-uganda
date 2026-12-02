@@ -75,13 +75,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       'usr_admin_sarah',
     ]);
 
+    const isDummyAccount = (u?: User | null) => {
+      if (!u) return false;
+      const id = String(u.id || '').toLowerCase();
+      const email = String(u.email || '').toLowerCase();
+      const name = String(u.name || '').toLowerCase();
+      return (
+        DUMMY_USER_IDS.has(id) ||
+        email.includes('mary.atuhaire') ||
+        name.includes('mary atuhaire')
+      );
+    };
+
     const saved = localStorage.getItem('hostel_connect_user');
     if (saved) {
       try {
         const parsed: User = JSON.parse(saved);
-        if (parsed?.id && DUMMY_USER_IDS.has(parsed.id)) {
-          // Clear legacy dummy demo accounts so visitors start cleanly signed out
+        if (isDummyAccount(parsed)) {
           localStorage.removeItem('hostel_connect_user');
+          localStorage.removeItem('hc_session_bearer');
+          setCurrentUser(null);
         } else if (parsed?.id) {
           const override = getSavedProfileOverride(parsed.id);
           setCurrentUser(override ? { ...parsed, ...override } : parsed);
@@ -92,12 +105,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Hydrate real session (e.g. after Google OAuth callback or login) from /api/v1/auth/me
     const bearer = localStorage.getItem('hc_session_bearer');
     fetch('/api/v1/auth/me', {
+      cache: 'no-store',
       headers: bearer ? { Authorization: `Bearer ${bearer}` } : undefined,
     })
       .then(r => r.json())
       .then(data => {
-        if (data?.success && data.user) {
+        if (data?.success && data.user && !isDummyAccount(data.user)) {
           saveUser(data.user);
+        } else if (data?.user && isDummyAccount(data.user)) {
+          localStorage.removeItem('hostel_connect_user');
+          localStorage.removeItem('hc_session_bearer');
+          setCurrentUser(null);
         }
       })
       .catch(() => {});
