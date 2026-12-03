@@ -6,7 +6,6 @@ import { useAuth } from '@/lib/auth-context';
 import FaIcon from './FaIcon';
 import StudentBookingsCart from './StudentBookingsCart';
 import SavedHostelsCart from './SavedHostelsCart';
-import PwaInstallButton from './PwaInstallButton';
 
 interface NavbarProps {
   onOpenAuth?: (mode: 'login' | 'register') => void;
@@ -59,9 +58,6 @@ export default function Navbar({ onOpenAuth, shortlistCount = 0, onOpenCompare }
 
         {/* User Account / Login & Register Action */}
         <div className="flex items-center gap-2.5 shrink-0">
-          {/* PWA Install App Button (Android 1-tap + iPhone Safari guide; hides once installed) */}
-          <PwaInstallButton variant="navbar" />
-
           {/* Saved / Liked Rooms Cart (Only appears when user has saved rooms) */}
           <SavedHostelsCart />
 
@@ -284,8 +280,6 @@ export default function Navbar({ onOpenAuth, shortlistCount = 0, onOpenCompare }
               </button>
             </div>
           )}
-
-          <PwaInstallButton variant="mobile-menu" onAfterClick={() => setMobileMenuOpen(false)} />
 
           <Link
             href="/contact"
