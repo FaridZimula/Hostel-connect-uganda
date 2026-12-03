@@ -142,23 +142,25 @@ export function checkForDuplicates(
 
     const reasons: string[] = [];
 
-    // 1. Trigram Name Similarity
+    // 1. Trigram Name Similarity (strict 72% threshold so unrelated hostels aren't flagged)
     const similarity = trigramSimilarity(candidate.name, hostel.name);
-    if (similarity >= 0.58) {
+    if (similarity >= 0.72) {
       reasons.push(
         `High name similarity (${Math.round(similarity * 100)}%) with "${hostel.name}"`
       );
     }
 
-    // 2. GPS Proximity within 75 meters
+    // 2. GPS Proximity within 35m (ignore default placeholder coordinates 0.3345 / 32.5621)
+    const isDefaultCoords =
+      Math.abs(candidate.lat - 0.3345) < 0.0005 && Math.abs(candidate.lng - 32.5621) < 0.0005;
     const distanceMeters = calculateGpsDistanceMeters(
       candidate.lat,
       candidate.lng,
       hostel.lat,
       hostel.lng
     );
-    if (distanceMeters <= 75) {
-      reasons.push(`Located only ${distanceMeters}m away from "${hostel.name}" (within 75m threshold)`);
+    if (!isDefaultCoords && distanceMeters <= 35 && similarity >= 0.3) {
+      reasons.push(`Located only ${distanceMeters}m away from "${hostel.name}" with a similar name`);
     }
 
     // 3. Phone match for Custodian

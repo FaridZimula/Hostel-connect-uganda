@@ -312,8 +312,8 @@ export default function SellerPortalPage() {
   const [formLat, setFormLat] = useState('0.3345');
   const [formLng, setFormLng] = useState('32.5621');
   const [formDistance, setFormDistance] = useState('');
-  const [formAccessFee, setFormAccessFee] = useState('20000');
-  const [formPhone, setFormPhone] = useState('+256 700 123 456');
+  const [formAccessFee, setFormAccessFee] = useState('10000');
+  const [formPhone, setFormPhone] = useState('');
   const [formRoomOffering, setFormRoomOffering] = useState<'both' | 'single_only' | 'double_only'>('both');
   const [formSingleStyle, setFormSingleStyle] = useState<'single' | 'self_contained_single'>('single');
   const [formDoubleStyle, setFormDoubleStyle] = useState<'double' | 'self_contained_double'>('double');
@@ -363,6 +363,9 @@ export default function SellerPortalPage() {
   const [updateMsg, setUpdateMsg] = useState('');
 
   useEffect(() => {
+    if (currentUser?.phone && !formPhone) {
+      setFormPhone(currentUser.phone);
+    }
     if (currentUser?.role === 'broker' && activeTab === 'subscription') {
       setActiveTab('listings');
     } else if (currentUser?.role === 'custodian') {

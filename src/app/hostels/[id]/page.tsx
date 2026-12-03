@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
 import ContactModal from '@/components/ContactModal';
@@ -45,7 +46,20 @@ export default function HostelDetailPage() {
       const roomParam = new URLSearchParams(window.location.search).get('room');
       if (roomParam) setHighlightedRoomId(roomParam);
     } catch (e) {}
-  }, [isContactOpen]);
+
+    // Hydrate cross-device custodian unlocks from PostgreSQL for signed-in users
+    if (currentUser?.id) {
+      fetch(`/api/v1/unlocks?userId=${encodeURIComponent(currentUser.id)}`, { cache: 'no-store' })
+        .then(r => r.json())
+        .then(data => {
+          if (data?.success && Array.isArray(data.unlocks)) {
+            const serverIds = data.unlocks.map((u: any) => u.hostelId);
+            setUnlockedHostels(prev => Array.from(new Set([...prev, ...serverIds])));
+          }
+        })
+        .catch(() => {});
+    }
+  }, [isContactOpen, currentUser?.id]);
 
   const isUnlocked = hostel ? unlockedHostels.includes(hostel.id) : false;
   const hasCustodian = hostel ? hostel.status === 'claimed' : false;
@@ -97,6 +111,9 @@ export default function HostelDetailPage() {
   }, [hostelId]);
 
   const handleOpenContact = () => {
+    if (hostel && (hostel.approvalStatus || 'approved') !== 'approved') {
+      return;
+    }
     if (!isAuthenticated) {
       setAuthMode('login');
       setIsAuthOpen(true);
@@ -110,6 +127,10 @@ export default function HostelDetailPage() {
     if (!currentUser) {
       setAuthMode('login');
       setIsAuthOpen(true);
+      return;
+    }
+    if (currentUser.role !== 'student') {
+      setReviewMsg('Only registered students can post hostel reviews.');
       return;
     }
 
@@ -228,17 +249,34 @@ export default function HostelDetailPage() {
   return (
     <div className="min-h-screen bg-[#f7f8fc] flex flex-col font-sans">
 
-      {/* ── Sticky top bar (back + share) ───────────────────────────────────── */}
-      <div className="fixed top-0 left-0 right-0 z-30 flex items-center justify-between px-4 py-3 bg-white/90 backdrop-blur-md border-b border-slate-100 shadow-xs">
-        <button
-          onClick={() => router.back()}
-          className="w-9 h-9 rounded-full bg-white border border-slate-200 shadow-xs flex items-center justify-center hover:bg-slate-50 transition"
-          aria-label="Go back"
-        >
-          <FaIcon icon="fa-solid fa-arrow-left" className="text-sm text-[#0f3a98]" />
-        </button>
+      {/* ── Sticky top bar (back + home + title + report) ───────────────────── */}
+      <div className="fixed top-0 left-0 right-0 z-30 flex items-center justify-between px-4 py-3 bg-white/95 backdrop-blur-md border-b border-slate-100 shadow-xs">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => {
+              if (typeof window !== 'undefined' && window.history.length > 1) {
+                router.back();
+              } else {
+                router.push('/');
+              }
+            }}
+            className="w-9 h-9 rounded-full bg-white border border-slate-200 shadow-xs flex items-center justify-center hover:bg-slate-50 transition"
+            aria-label="Go back"
+          >
+            <FaIcon icon="fa-solid fa-arrow-left" className="text-sm text-[#0f3a98]" />
+          </button>
 
-        <span className="text-sm font-semibold text-slate-800 truncate max-w-[200px]">
+          <Link
+            href="/"
+            className="h-9 px-3 rounded-full bg-[#e8effc] hover:bg-blue-100 text-[#0f3a98] text-xs font-semibold flex items-center gap-1.5 transition"
+            aria-label="Go to homepage"
+          >
+            <FaIcon icon="fa-solid fa-house" className="text-xs" />
+            <span className="hidden sm:inline">Home</span>
+          </Link>
+        </div>
+
+        <span className="text-sm font-semibold text-slate-800 truncate max-w-[170px] sm:max-w-[260px]">
           {isUnlocked ? hostel.name : `${hostel.area} Hostel`}
         </span>
 
@@ -347,11 +385,16 @@ export default function HostelDetailPage() {
 
           {/* Title + rating */}
           <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-3">
-            {hostel.ratingAvg > 0 && (
+            {reviews.length > 0 ? (
               <div className="flex items-center gap-1 text-xs font-medium text-slate-700">
                 <FaIcon icon="fa-solid fa-star" className="text-[#ffbe00] text-[10px]" />
                 <span>{hostel.ratingAvg.toFixed(1)}</span>
-                <span className="text-slate-400">({reviews.length})</span>
+                <span className="text-slate-400">({reviews.length} review{reviews.length === 1 ? '' : 's'})</span>
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                <FaIcon icon="fa-regular fa-star" className="text-slate-400 text-[10px]" />
+                <span>New listing • No student reviews yet</span>
               </div>
             )}
 
@@ -374,17 +417,28 @@ export default function HostelDetailPage() {
               )}
             </p>
 
-            {/* Price from — Clean inline layout with zero wrapping */}
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <div className="flex items-baseline gap-1.5 whitespace-nowrap min-w-0">
-                <span className="text-[19px] sm:text-2xl font-bold text-[#0f3a98] leading-none whitespace-nowrap">
-                  {formatUGX(lowestRent)}
-                </span>
-                <span className="text-xs sm:text-[13px] text-slate-500 font-normal whitespace-nowrap leading-none">
-                  / Per Semester
-                </span>
-              </div>
-            </div>
+            {/* Selected Room Price — Always matches the currently selected room */}
+            {(() => {
+              const activeRoom = hostel.rooms.find(r => r.id === highlightedRoomId) || hostel.rooms[0];
+              const shownRent = activeRoom ? activeRoom.rentUgx : lowestRent;
+              return (
+                <div className="flex flex-col gap-0.5 pt-1">
+                  <div className="flex items-baseline gap-1.5 whitespace-nowrap min-w-0">
+                    <span className="text-[19px] sm:text-2xl font-bold text-[#0f3a98] leading-none whitespace-nowrap">
+                      {formatUGX(shownRent)}
+                    </span>
+                    <span className="text-xs sm:text-[13px] text-slate-500 font-normal whitespace-nowrap leading-none">
+                      / Per Semester
+                    </span>
+                  </div>
+                  {activeRoom && (
+                    <span className="text-[11px] text-slate-500 font-medium">
+                      Selected room: <strong className="text-[#0f3a98]">{activeRoom.name}</strong>
+                    </span>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Description */}
             {hostel.description && (
@@ -743,26 +797,57 @@ export default function HostelDetailPage() {
 
       </main>
 
-      {/* ── Floating Book Action Button (Bottom-Right) ────────────────────────── */}
-      <button
-        onClick={handleOpenContact}
-        className="fixed bottom-5 right-5 z-40 h-12 px-5 rounded-2xl bg-[#0f3a98] hover:bg-[#0a2666] text-white text-sm font-semibold shadow-lg shadow-[#0f3a98]/30 flex items-center justify-center gap-2 transition-all hover:scale-[1.03] active:scale-95 whitespace-nowrap"
-      >
-        <FaIcon
-          icon={hasCustodian ? (isUnlocked ? 'fa-solid fa-phone' : 'fa-regular fa-calendar-check') : 'fa-solid fa-person-walking'}
-          className="text-sm text-[#ffbe00]"
-        />
-        <span>
-          {hasCustodian
-            ? (isUnlocked ? 'View Contact' : 'Book')
-            : 'Book'}
-        </span>
-      </button>
+      {/* ── Obvious Full-Width Sticky Bottom Booking Bar ──────────────────────── */}
+      {(() => {
+        const activeRoom = hostel.rooms.find(r => r.id === highlightedRoomId) || hostel.rooms[0];
+        const shownRent = activeRoom ? activeRoom.rentUgx : lowestRent;
+        const isPendingApproval = (hostel.approvalStatus || 'approved') !== 'approved';
+        return (
+          <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-3 shadow-lg">
+            <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-base sm:text-lg font-bold text-[#0f3a98] leading-tight whitespace-nowrap">
+                  {formatUGX(shownRent)}
+                  <span className="text-[11px] font-normal text-slate-500"> / Sem</span>
+                </div>
+                <div className="text-[11px] text-slate-500 truncate">
+                  {activeRoom ? activeRoom.name : 'Student Room'}
+                </div>
+              </div>
+
+              <button
+                onClick={handleOpenContact}
+                disabled={isPendingApproval}
+                className="h-11 px-5 sm:px-6 rounded-xl bg-[#0f3a98] hover:bg-[#0a2666] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold shadow-md flex items-center justify-center gap-2 transition active:scale-[0.98] whitespace-nowrap shrink-0"
+              >
+                <FaIcon
+                  icon={
+                    isPendingApproval
+                      ? 'fa-solid fa-clock'
+                      : hasCustodian
+                        ? (isUnlocked ? 'fa-solid fa-phone' : 'fa-solid fa-lock-open')
+                        : 'fa-solid fa-calendar-check'
+                  }
+                  className="text-xs text-[#ffbe00]"
+                />
+                <span>
+                  {isPendingApproval
+                    ? 'Pending Approval'
+                    : hasCustodian
+                      ? (isUnlocked ? 'View Custodian Contact' : 'Book & Unlock Contact')
+                      : 'Book Inspection'}
+                </span>
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ── Modals ────────────────────────────────────────────────────────────── */}
       <ContactModal
         hostel={hostel}
         offers={offers}
+        selectedRoom={hostel.rooms.find(r => r.id === highlightedRoomId) || hostel.rooms[0]}
         isOpen={isContactOpen}
         onClose={() => setIsContactOpen(false)}
         onRequireAuth={() => {

@@ -12,7 +12,7 @@ interface HostelCardProps {
   roomIndex?: number;
   fullWidth?: boolean;
   isShortlisted?: boolean;
-  onToggleShortlist?: (hostel: Hostel) => void;
+  onToggleShortlist?: (hostel: Hostel, room?: RoomType) => void;
   isComparing?: boolean;
   onToggleCompare?: (hostel: Hostel) => void;
   onContactClick?: (hostel: Hostel) => void;
@@ -63,7 +63,7 @@ export default function HostelCard({
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
-              onToggleShortlist(hostel);
+              onToggleShortlist(hostel, room);
             }}
             title={isShortlisted ? 'Remove from saved' : 'Save room'}
             className={`absolute top-2.5 right-2.5 w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition shadow-sm ${

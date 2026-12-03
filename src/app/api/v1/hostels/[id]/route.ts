@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/data-store';
 import { normalizeHostelName } from '@/lib/duplicate-detector';
 import { prisma } from '@/lib/prisma';
-import { isAuthorizedAdminEmail, requireAuth } from '@/lib/auth-server';
+import { getSessionUser, isAuthorizedAdminEmail, requireAuth } from '@/lib/auth-server';
 import {
   ensurePostgresHydrated,
   syncHostelToPostgres,
@@ -20,6 +20,21 @@ export async function GET(
   const hostel = db.hostels.find(h => h.id === id);
   if (!hostel) {
     return NextResponse.json({ success: false, error: 'Hostel not found' }, { status: 404 });
+  }
+
+  // Block public access to pending/rejected listings (only Admin or uploader/owner can preview)
+  if ((hostel.approvalStatus || 'approved') !== 'approved') {
+    const viewer = await getSessionUser();
+    const isAdminViewer = viewer ? isAuthorizedAdminEmail(viewer.email) : false;
+    const isOwnerViewer = Boolean(
+      viewer && (hostel.scoutUserId === viewer.id || hostel.verifiedOwnerId === viewer.id)
+    );
+    if (!isAdminViewer && !isOwnerViewer) {
+      return NextResponse.json(
+        { success: false, error: 'This hostel listing is pending Admin approval and is not publicly accessible yet.' },
+        { status: 403 }
+      );
+    }
   }
 
   // Increment view count
@@ -108,6 +123,21 @@ export async function PUT(
   const hostel = db.hostels.find(h => h.id === id);
   if (!hostel) {
     return NextResponse.json({ success: false, error: 'Hostel not found' }, { status: 404 });
+  }
+
+  // Block public access to pending/rejected listings (only Admin or uploader/owner can preview)
+  if ((hostel.approvalStatus || 'approved') !== 'approved') {
+    const viewer = await getSessionUser();
+    const isAdminViewer = viewer ? isAuthorizedAdminEmail(viewer.email) : false;
+    const isOwnerViewer = Boolean(
+      viewer && (hostel.scoutUserId === viewer.id || hostel.verifiedOwnerId === viewer.id)
+    );
+    if (!isAdminViewer && !isOwnerViewer) {
+      return NextResponse.json(
+        { success: false, error: 'This hostel listing is pending Admin approval and is not publicly accessible yet.' },
+        { status: 403 }
+      );
+    }
   }
 
   const isClaimed = hostel.status === 'claimed';

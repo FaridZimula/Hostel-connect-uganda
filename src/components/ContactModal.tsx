@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Hostel, Offer } from '@/types';
+import { Hostel, Offer, RoomType } from '@/types';
 import { useAuth } from '@/lib/auth-context';
 import { formatUGX, getPhoneDialerLink, getWhatsAppDeepLink } from '@/lib/utils';
 import FaIcon from './FaIcon';
@@ -10,6 +10,7 @@ import { saveLocalStudentBooking } from './StudentBookingsCart';
 interface ContactModalProps {
   hostel: Hostel;
   offers: Offer[];
+  selectedRoom?: RoomType;
   isOpen: boolean;
   onClose: () => void;
   onRequireAuth: () => void;
@@ -408,6 +409,7 @@ function BrokerInspectionCheckout({
       saveLocalStudentBooking({
         id: savedServerId,
         ref: refCode,
+        studentId: studentId || null,
         hostelId,
         hostelName,
         campus,
@@ -613,7 +615,7 @@ function BrokerInspectionCheckout({
 
             <div>
               <label className="block text-[10px] font-medium text-[#0f3a98] mb-1">
-                Meetup Location with Broker
+                Meetup Location with Broker (type any spot or tap below)
               </label>
               <div className="flex items-center rounded-lg border border-blue-200 focus-within:border-[#0f3a98] bg-white overflow-hidden">
                 <span className="pl-2.5 pr-1.5 text-xs text-[#ffbe00] shrink-0">
@@ -850,6 +852,7 @@ function BrokerInspectionCheckout({
 export default function ContactModal({
   hostel,
   offers,
+  selectedRoom,
   isOpen,
   onClose,
   onRequireAuth
@@ -932,7 +935,7 @@ export default function ContactModal({
     }
   ];
 
-  // Load unlocked hostels from localStorage
+  // Load unlocked hostels from localStorage + PostgreSQL (/api/v1/unlocks) for cross-device persistence
   useEffect(() => {
     try {
       const saved = localStorage.getItem('hostel_connect_unlocked');
@@ -942,16 +945,30 @@ export default function ContactModal({
     } catch (e) {
       // fallback
     }
-  }, []);
+
+    if (currentUser?.id) {
+      fetch(`/api/v1/unlocks?userId=${encodeURIComponent(currentUser.id)}`, { cache: 'no-store' })
+        .then(r => r.json())
+        .then(data => {
+          if (data?.success && Array.isArray(data.unlocks)) {
+            const serverIds = data.unlocks.map((u: any) => u.hostelId);
+            setUnlockedHostels(prev => Array.from(new Set([...prev, ...serverIds])));
+          }
+        })
+        .catch(() => {});
+    }
+  }, [currentUser?.id, isOpen]);
 
   const isUnlocked = hostel ? unlockedHostels.includes(hostel.id) : false;
   const hostelOffers = hostel ? offers.filter(o => o.hostelId === hostel.id) : [];
   // Strictly ONLY hostels added/claimed by custodians get the Official Custodian Listing screen
   const hasCustodian = hostel ? hostel.status === 'claimed' : false;
 
-  // Fixed semester price matching the listing card (no ambiguous ranges)
+  // Use the exact selected room's rent when a room is chosen (falls back to lowest room rent)
   const minRentUgx = hostel?.rooms?.length ? Math.min(...hostel.rooms.map(r => r.rentUgx)) : 0;
-  const roomPriceLabel = minRentUgx > 0 ? formatUGX(minRentUgx) : 'Contact for rate';
+  const activeRentUgx = selectedRoom?.rentUgx || minRentUgx;
+  const roomPriceLabel = activeRentUgx > 0 ? formatUGX(activeRentUgx) : 'Contact for rate';
+  const roomRentSubtitle = selectedRoom ? `${selectedRoom.name} • paid at hostel desk` : 'Paid directly at hostel desk';
 
   // If uploaded by custodian, strictly NO brokers are shown since the student approaches the hostel themselves directly!
   const effectiveOffers: Offer[] = (hostel && hasCustodian)
@@ -1036,27 +1053,11 @@ export default function ContactModal({
     setErrorMsg('');
     setBrokerNoticePending(null);
 
-    let alreadyUnlocked = unlockedHostels.includes(hostel.id);
-    if (!alreadyUnlocked) {
-      try {
-        const saved = localStorage.getItem('hostel_connect_unlocked');
-        if (saved) {
-          const parsed: string[] = JSON.parse(saved);
-          alreadyUnlocked = Array.isArray(parsed) && parsed.includes(hostel.id);
-        }
-      } catch (e) {
-        // ignore
-      }
-    }
-
-    if (alreadyUnlocked) {
-      clearSearchTimers();
-      setBrokerSearchState('matched');
-      setSearchStep(3);
-      return;
-    }
-
-    runBrokerSearchSequence();
+    // Show the actual broker/custodian who listed this hostel immediately (no fake 10s delay)
+    clearSearchTimers();
+    setSearchProgress(100);
+    setSearchStep(3);
+    setBrokerSearchState('matched');
 
     return () => {
       clearSearchTimers();
@@ -1094,6 +1095,22 @@ export default function ContactModal({
       try {
         localStorage.setItem('hostel_connect_unlocked', JSON.stringify(nextUnlocked));
       } catch (err) {}
+
+      // Persist unlock in PostgreSQL so it stays unlocked across all devices for this account
+      if (currentUser?.id) {
+        fetch('/api/v1/unlocks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: currentUser.id,
+            hostelId: hostel.id,
+            paymentRef: generatedRef,
+            amountUgx: CONNECTION_FEE_UGX,
+            momoProvider,
+            momoPhone: `+256${momoPhone.trim().replace(/^\+?256|^0/, '')}`,
+          }),
+        }).catch(() => {});
+      }
 
       setIsPayingFee(false);
       setPaymentStep('paid');
@@ -1826,9 +1843,11 @@ export default function ContactModal({
                       name={offer.userName}
                       subtitle={isCustodian ? `Verified Management • ${hostel.area}` : `Verified Area Broker • ${hostel.area}`}
                       avatarUrl={
-                        !isCustodian
-                          ? '/5802984696961503515.jpg'
-                          : offer.avatarUrl || undefined
+                        offer.avatarUrl && !offer.avatarUrl.includes('unsplash.com')
+                          ? offer.avatarUrl
+                          : !isCustodian
+                            ? '/5802984696961503515.jpg'
+                            : undefined
                       }
                       isCustodian={isCustodian}
                       residentType={offer.residentType}
@@ -1845,7 +1864,7 @@ export default function ContactModal({
                       <div className="flex flex-col gap-2.5">
                         <PriceBarButton
                           label="Semester Rent"
-                          subtitle="Paid directly at hostel desk"
+                          subtitle={roomRentSubtitle}
                           icon="fa-solid fa-bed"
                         >
                           {roomPriceLabel}

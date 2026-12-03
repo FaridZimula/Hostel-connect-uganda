@@ -22,7 +22,21 @@ export async function POST(request: Request) {
     const validRoles: UserRole[] = ['student', 'broker', 'custodian'];
     const role: UserRole = validRoles.includes(data.role) ? data.role : 'student';
 
-    // Run duplicate check & password hash in parallel for fastest possible response
+    // Enforce strong password (min 8 chars + at least 1 letter and 1 number)
+    const rawPassword = String(data.password || '');
+    if (rawPassword.length < 8 || !/[A-Za-z]/.test(rawPassword) || !/\d/.test(rawPassword)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Password must be at least 8 characters and include both letters and numbers.',
+        },
+        { status: 400 }
+      );
+    }
+
+    const phoneDigits = rawPhone.replace(/\D/g, '').slice(-9);
+
+    // Run duplicate email + duplicate phone checks & password hash in parallel
     const [existingByEmail, existingByPhone, passwordHash] = await Promise.all([
       emailVal
         ? prisma.user.findFirst({
@@ -30,11 +44,18 @@ export async function POST(request: Request) {
             select: { id: true },
           })
         : Promise.resolve(null),
-      prisma.user.findUnique({
-        where: { phone: rawPhone },
-        select: { id: true },
-      }),
-      data.password ? bcrypt.hash(String(data.password), 8) : Promise.resolve(undefined),
+      phoneDigits.length >= 9
+        ? prisma.user.findFirst({
+            where: {
+              OR: [
+                { phone: rawPhone },
+                { phone: { endsWith: phoneDigits } },
+              ],
+            },
+            select: { id: true },
+          })
+        : Promise.resolve(null),
+      bcrypt.hash(rawPassword, 8),
     ]);
 
     if (existingByEmail) {
@@ -44,7 +65,14 @@ export async function POST(request: Request) {
       );
     }
 
-    const finalPhone = existingByPhone ? `${rawPhone}_${Date.now().toString().slice(-4)}` : rawPhone;
+    if (existingByPhone) {
+      return NextResponse.json(
+        { success: false, error: 'An account with this phone number already exists. Please sign in.' },
+        { status: 409 }
+      );
+    }
+
+    const finalPhone = rawPhone;
     const now = new Date();
 
     const created = await prisma.user.create({

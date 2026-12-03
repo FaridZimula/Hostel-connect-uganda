@@ -94,6 +94,18 @@ export async function POST(request: Request) {
       );
     }
 
+    // Never allow booking a hostel that has not been approved by Admin
+    const targetHostel = await prisma.hostel.findUnique({
+      where: { id: hostelId },
+      select: { id: true, approvalStatus: true },
+    });
+    if (targetHostel && targetHostel.approvalStatus !== 'approved') {
+      return NextResponse.json(
+        { success: false, error: 'This hostel is still pending Admin approval and cannot be booked yet.' },
+        { status: 403 }
+      );
+    }
+
     // Resolve actual broker User record (via Offer -> User or direct User lookup)
     let resolvedBrokerId = rawBrokerId || 'usr_broker_brian';
     let resolvedBrokerEmail: string | null = body.brokerEmail ? String(body.brokerEmail).trim() : null;
@@ -214,10 +226,29 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ success: false, error: 'Invalid inspection ID or status' }, { status: 400 });
     }
 
+    const existing = await prisma.inspectionBooking.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json({ success: false, error: 'Inspection booking not found' }, { status: 404 });
+    }
+
     const updated = await prisma.inspectionBooking.update({
       where: { id },
       data: { status },
     });
+
+    // When a booking transitions to 'completed' (student entered room), decrement 1 available room on that hostel
+    if (status === 'completed' && existing.status !== 'completed') {
+      const availableRoom = await prisma.roomType.findFirst({
+        where: { hostelId: existing.hostelId, roomsAvailable: { gt: 0 } },
+        orderBy: { roomsAvailable: 'desc' },
+      });
+      if (availableRoom) {
+        await prisma.roomType.update({
+          where: { id: availableRoom.id },
+          data: { roomsAvailable: { decrement: 1 }, updatedAt: new Date() },
+        });
+      }
+    }
 
     return NextResponse.json({ success: true, booking: updated });
   } catch (err: any) {

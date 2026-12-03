@@ -69,6 +69,10 @@ function CategoryHostelsContent() {
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
 
+  const shortlistStorageKey = currentUser?.id
+    ? `hostel_connect_shortlist_${currentUser.id}`
+    : 'hostel_connect_shortlist_guest';
+
   useEffect(() => {
     fetch('/api/v1/hostels', { cache: 'no-store' })
       .then(r => r.json())
@@ -79,18 +83,43 @@ function CategoryHostelsContent() {
       })
       .catch(() => {});
 
-    try {
-      const saved = localStorage.getItem('hostel_connect_shortlist');
-      if (saved) setShortlist(JSON.parse(saved));
-    } catch {}
-  }, []);
+    const syncSaved = async () => {
+      if (currentUser?.id) {
+        try {
+          const res = await fetch(`/api/v1/saved?userId=${encodeURIComponent(currentUser.id)}`, { cache: 'no-store' });
+          const data = await res.json();
+          if (data?.success && Array.isArray(data.saved)) {
+            const keys = data.saved.map((s: any) => (s.roomId ? `${s.hostelId}:${s.roomId}` : s.hostelId));
+            setShortlist(keys);
+            return;
+          }
+        } catch {}
+      }
+      try {
+        const saved = localStorage.getItem(shortlistStorageKey);
+        if (saved) setShortlist(JSON.parse(saved));
+      } catch {}
+    };
+    syncSaved();
+  }, [currentUser?.id, shortlistStorageKey]);
 
-  const handleToggleShortlist = (hostel: Hostel) => {
+  const handleToggleShortlist = (hostel: Hostel, room?: any) => {
+    const saveKey = room ? `${hostel.id}:${room.id}` : hostel.id;
     setShortlist(prev => {
-      const next = prev.includes(hostel.id)
-        ? prev.filter(id => id !== hostel.id)
-        : [...prev, hostel.id];
-      localStorage.setItem('hostel_connect_shortlist', JSON.stringify(next));
+      const next = prev.includes(saveKey)
+        ? prev.filter(id => id !== saveKey)
+        : [...prev, saveKey];
+      try {
+        localStorage.setItem(shortlistStorageKey, JSON.stringify(next));
+        window.dispatchEvent(new Event('hc_saved_updated'));
+      } catch {}
+      if (currentUser?.id) {
+        fetch('/api/v1/saved', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: currentUser.id, hostelId: hostel.id, roomId: room?.id || '' }),
+        }).catch(() => {});
+      }
       return next;
     });
   };
@@ -274,7 +303,7 @@ function CategoryHostelsContent() {
                 room={entry.room}
                 roomIndex={entry.roomIndex}
                 fullWidth
-                isShortlisted={shortlist.includes(entry.hostel.id)}
+                isShortlisted={shortlist.includes(entry.room ? `${entry.hostel.id}:${entry.room.id}` : entry.hostel.id)}
                 onToggleShortlist={handleToggleShortlist}
               />
             ))}

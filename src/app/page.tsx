@@ -127,14 +127,47 @@ export default function HomePage() {
     }
   };
 
+  const shortlistStorageKey = currentUser?.id
+    ? `hostel_connect_shortlist_${currentUser.id}`
+    : 'hostel_connect_shortlist_guest';
+
+  useEffect(() => {
+    const syncShortlist = async () => {
+      if (currentUser?.id) {
+        try {
+          const res = await fetch(`/api/v1/saved?userId=${encodeURIComponent(currentUser.id)}`, {
+            cache: 'no-store',
+          });
+          const data = await res.json();
+          if (data?.success && Array.isArray(data.saved)) {
+            const keys = data.saved.map((s: any) =>
+              s.roomId ? `${s.hostelId}:${s.roomId}` : s.hostelId
+            );
+            setShortlist(keys);
+            try {
+              localStorage.setItem(shortlistStorageKey, JSON.stringify(keys));
+            } catch {}
+            return;
+          }
+        } catch {}
+      }
+      const saved = localStorage.getItem(shortlistStorageKey);
+      if (saved) {
+        try {
+          setShortlist(JSON.parse(saved));
+        } catch {}
+      } else {
+        setShortlist([]);
+      }
+    };
+
+    syncShortlist();
+    window.addEventListener('hc_saved_updated', syncShortlist);
+    return () => window.removeEventListener('hc_saved_updated', syncShortlist);
+  }, [currentUser?.id, shortlistStorageKey]);
+
   useEffect(() => {
     loadHostels();
-    const saved = localStorage.getItem('hostel_connect_shortlist');
-    if (saved) {
-      try {
-        setShortlist(JSON.parse(saved));
-      } catch (e) {}
-    }
 
     const params = new URLSearchParams(window.location.search);
     const authOk = params.get('auth');
@@ -158,26 +191,42 @@ export default function HomePage() {
     }
   }, []);
 
-  const handleToggleShortlist = (hostel: Hostel) => {
+  const handleToggleShortlist = (hostel: Hostel, room?: RoomType) => {
+    const saveKey = room ? `${hostel.id}:${room.id}` : hostel.id;
     setShortlist(prev => {
-      const exists = prev.includes(hostel.id);
-      const next = exists ? prev.filter(id => id !== hostel.id) : [...prev, hostel.id];
-      localStorage.setItem('hostel_connect_shortlist', JSON.stringify(next));
-      
-      setToastMessage(exists ? 'Removed from your Shortlist' : 'Saved to your Shortlist! You can review your saved rooms anytime.');
+      const exists = prev.includes(saveKey);
+      const next = exists ? prev.filter(id => id !== saveKey) : [...prev, saveKey];
+      try {
+        localStorage.setItem(shortlistStorageKey, JSON.stringify(next));
+        window.dispatchEvent(new Event('hc_saved_updated'));
+      } catch {}
+
+      setToastMessage(exists ? 'Removed from your Saved Rooms' : 'Saved! Tap the heart icon at the top to view your saved rooms anytime.');
       setTimeout(() => setToastMessage(null), 3500);
 
-      if (!exists && currentUser) {
-        fetch('/api/v1/leads', {
+      if (currentUser?.id) {
+        fetch('/api/v1/saved', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            studentId: currentUser.id,
-            studentName: currentUser.name,
+            userId: currentUser.id,
             hostelId: hostel.id,
-            type: 'save'
-          })
-        });
+            roomId: room?.id || '',
+          }),
+        }).catch(() => {});
+
+        if (!exists) {
+          fetch('/api/v1/leads', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              studentId: currentUser.id,
+              studentName: currentUser.name,
+              hostelId: hostel.id,
+              type: 'save'
+            })
+          }).catch(() => {});
+        }
       }
       return next;
     });
@@ -478,7 +527,7 @@ export default function HomePage() {
                     key={`featured_${item.roomId}`}
                     hostel={item.hostel}
                     room={roomObj}
-                    isShortlisted={shortlist.includes(item.hostel.id)}
+                    isShortlisted={shortlist.includes(`${item.hostel.id}:${roomObj.id}`)}
                     onToggleShortlist={handleToggleShortlist}
                   />
                 );
@@ -518,7 +567,7 @@ export default function HomePage() {
                   hostel={entry.hostel}
                   room={entry.room}
                   roomIndex={entry.roomIndex}
-                  isShortlisted={shortlist.includes(entry.hostel.id)}
+                  isShortlisted={shortlist.includes(entry.room ? `${entry.hostel.id}:${entry.room.id}` : entry.hostel.id)}
                   onToggleShortlist={handleToggleShortlist}
                 />
               ))}
@@ -604,7 +653,7 @@ export default function HomePage() {
                     hostel={entry.hostel}
                     room={entry.room}
                     roomIndex={entry.roomIndex}
-                    isShortlisted={shortlist.includes(entry.hostel.id)}
+                    isShortlisted={shortlist.includes(entry.room ? `${entry.hostel.id}:${entry.room.id}` : entry.hostel.id)}
                     onToggleShortlist={handleToggleShortlist}
                   />
                 ))}
@@ -652,7 +701,7 @@ export default function HomePage() {
                     hostel={entry.hostel}
                     room={entry.room}
                     roomIndex={entry.roomIndex}
-                    isShortlisted={shortlist.includes(entry.hostel.id)}
+                    isShortlisted={shortlist.includes(entry.room ? `${entry.hostel.id}:${entry.room.id}` : entry.hostel.id)}
                     onToggleShortlist={handleToggleShortlist}
                   />
                 ))}

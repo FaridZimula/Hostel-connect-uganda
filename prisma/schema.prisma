@@ -327,3 +327,28 @@ model WalletTransaction {
   @@index([type, status])
 }
 
+model SavedHostel {
+  id        String   @id
+  userId    String
+  hostelId  String
+  roomId    String?
+  createdAt DateTime @default(now())
+
+  @@unique([userId, hostelId, roomId])
+  @@index([userId])
+}
+
+model HostelUnlock {
+  id           String   @id
+  userId       String
+  hostelId     String
+  paymentRef   String
+  amountUgx    Int      @default(5000)
+  momoProvider String?
+  momoPhone    String?
+  createdAt    DateTime @default(now())
+
+  @@unique([userId, hostelId])
+  @@index([userId])
+}
+

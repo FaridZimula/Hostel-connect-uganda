@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import FaIcon from './FaIcon';
 import StudentBookingsCart from './StudentBookingsCart';
+import SavedHostelsCart from './SavedHostelsCart';
 
 interface NavbarProps {
   onOpenAuth?: (mode: 'login' | 'register') => void;
@@ -57,6 +58,9 @@ export default function Navbar({ onOpenAuth, shortlistCount = 0, onOpenCompare }
 
         {/* User Account / Login & Register Action */}
         <div className="flex items-center gap-2.5 shrink-0">
+          {/* Saved / Liked Rooms Cart (Only appears when user has saved rooms) */}
+          <SavedHostelsCart />
+
           {/* Student Booked Hostels Cart (Only appears after booking a room) */}
           <StudentBookingsCart />
 

@@ -8,6 +8,7 @@ import FaIcon from './FaIcon';
 export interface StudentBookingItem {
   id: string;
   ref: string;
+  studentId?: string | null;
   hostelId: string;
   hostelName: string;
   campus: string;
@@ -46,19 +47,30 @@ export default function StudentBookingsCart() {
   const [toast, setToast] = useState<string | null>(null);
 
   const loadBookings = useCallback(async () => {
+    // Only show student bookings cart for signed-in students (never on broker/custodian/admin portals)
+    if (!currentUser || currentUser.role !== 'student') {
+      setBookings([]);
+      return;
+    }
+
     let localList: StudentBookingItem[] = [];
     try {
       const raw = localStorage.getItem(LOCAL_BOOKINGS_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) localList = parsed;
+        if (Array.isArray(parsed)) {
+          // Strictly filter local cache to ONLY this student's own bookings
+          localList = parsed.filter(
+            (b: StudentBookingItem) => b.studentId && b.studentId === currentUser.id
+          );
+        }
       }
     } catch {
       // ignore
     }
 
     let serverList: StudentBookingItem[] = [];
-    if (currentUser?.id || currentUser?.email) {
+    if (currentUser.id || currentUser.email) {
       try {
         const qs = new URLSearchParams({ role: 'student' });
         if (currentUser.id) qs.set('userId', currentUser.id);
@@ -73,7 +85,7 @@ export default function StudentBookingsCart() {
       }
     }
 
-    // Merge server records (authoritative status!) with any local-only bookings
+    // Deduplicate cleanly by ref (server is authoritative)
     const byRef = new Map<string, StudentBookingItem>();
     for (const item of localList) {
       byRef.set(item.ref, item);
@@ -84,7 +96,7 @@ export default function StudentBookingsCart() {
 
     const merged = Array.from(byRef.values()).filter(b => b.status !== 'cancelled');
     setBookings(merged);
-  }, [currentUser?.id, currentUser?.email]);
+  }, [currentUser]);
 
   useEffect(() => {
     loadBookings();

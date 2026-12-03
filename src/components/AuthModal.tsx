@@ -106,8 +106,13 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
         setError('Please enter your active WhatsApp phone number so clients and Admin can reach you');
         return;
       }
-      if (!regPassword.trim() || regPassword.trim().length < 6) {
-        setError('Please create a password of at least 6 characters');
+      if (
+        !regPassword.trim() ||
+        regPassword.trim().length < 8 ||
+        !/[A-Za-z]/.test(regPassword) ||
+        !/\d/.test(regPassword)
+      ) {
+        setError('Password must be at least 8 characters and include both letters and numbers');
         return;
       }
       setRegisterStep(3);
@@ -705,7 +710,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
 
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Create Password (min 6 characters)
+                      Create Strong Password (min 8 chars, letters &amp; numbers)
                     </label>
                     <div className="relative">
                       <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
@@ -714,8 +719,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
                       <input
                         type={showRegPassword ? 'text' : 'password'}
                         required
-                        minLength={6}
-                        placeholder="Create a password"
+                        minLength={8}
+                        placeholder="e.g. Campus2026"
                         value={regPassword}
                         onChange={e => setRegPassword(e.target.value)}
                         className="w-full pl-9 pr-10 py-2.5 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0f3a98] font-normal bg-white"
