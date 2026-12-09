@@ -46,6 +46,9 @@ export async function POST(request: Request) {
     });
 
     if (existing) {
+      if (body.ensureSaved) {
+        return NextResponse.json({ success: true, saved: true, item: existing });
+      }
       await prisma.savedHostel.delete({ where: { id: existing.id } });
       return NextResponse.json({ success: true, saved: false });
     }

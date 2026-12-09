@@ -1066,6 +1066,44 @@ export default function ContactModal({
 
   if (!isOpen || !hostel) return null;
 
+  // Hard guard: guests must create an account / sign in before booking or unlocking
+  if (!isAuthenticated || !currentUser) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in">
+        <div className="bg-white w-full max-w-sm rounded-3xl shadow-2xl border border-slate-200 p-6 text-center space-y-4 font-sans">
+          <div className="w-12 h-12 rounded-full bg-[#0f3a98] text-white mx-auto flex items-center justify-center shadow-xs">
+            <FaIcon icon="fa-solid fa-user-lock" className="text-base text-white" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="text-base font-semibold text-[#0f3a98]">Create an Account to Book</h3>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              You can browse and like hostels freely, but you need an account to book a room or schedule an inspection.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-xs font-medium hover:bg-slate-50 transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onRequireAuth();
+              }}
+              className="flex-1 py-2.5 rounded-xl bg-[#0f3a98] hover:bg-[#0a2666] text-white text-xs font-semibold shadow-sm transition"
+            >
+              Create Account / Sign In →
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const triggerManualBrokerSearch = () => {
     setMatchedBrokerIndex((prev) => (prev + 1) % verifiedBrokers.length);
     runBrokerSearchSequence();

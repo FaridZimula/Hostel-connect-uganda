@@ -114,8 +114,8 @@ export default function HostelDetailPage() {
     if (hostel && (hostel.approvalStatus || 'approved') !== 'approved') {
       return;
     }
-    if (!isAuthenticated) {
-      setAuthMode('login');
+    if (!isAuthenticated || !currentUser) {
+      setAuthMode('register');
       setIsAuthOpen(true);
       return;
     }

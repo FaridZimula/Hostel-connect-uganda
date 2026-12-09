@@ -76,6 +76,32 @@ export default function HostelCart() {
     } catch {}
 
     if (currentUser?.id) {
+      // Automatically migrate any rooms liked while browsing as a guest into this account!
+      try {
+        const guestRaw = localStorage.getItem('hostel_connect_shortlist_guest');
+        if (guestRaw) {
+          const guestKeys: string[] = JSON.parse(guestRaw);
+          if (Array.isArray(guestKeys) && guestKeys.length > 0) {
+            await Promise.all(
+              guestKeys.map(k => {
+                const [hostelId, roomId] = k.split(':');
+                return fetch('/api/v1/saved', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    userId: currentUser.id,
+                    hostelId,
+                    roomId: roomId || '',
+                    ensureSaved: true,
+                  }),
+                }).catch(() => {});
+              })
+            );
+            localStorage.removeItem('hostel_connect_shortlist_guest');
+          }
+        }
+      } catch {}
+
       try {
         const res = await fetch(`/api/v1/saved?userId=${encodeURIComponent(currentUser.id)}`, {
           cache: 'no-store',

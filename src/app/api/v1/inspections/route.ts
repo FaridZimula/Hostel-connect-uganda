@@ -68,6 +68,14 @@ export async function POST(request: Request) {
     const authUser = await getSessionUser();
     const body = await request.json();
 
+    const candidateStudentId = authUser?.id || (body.studentId ? String(body.studentId).trim() : '');
+    if (!candidateStudentId) {
+      return NextResponse.json(
+        { success: false, error: 'Please create an account or sign in before booking a hostel.' },
+        { status: 401 }
+      );
+    }
+
     const hostelId = String(body.hostelId || '').trim();
     const hostelName = String(body.hostelName || 'Student Hostel').trim();
     const campus = String(body.campus || '').trim();
