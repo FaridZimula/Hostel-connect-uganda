@@ -99,7 +99,7 @@ export default function HomePage() {
           `Nearest university: ${nearest.campus} (${nearest.distanceKm} km from your location)`
         );
         setToastMessage(
-          `Location detected! Showing hostels near ${nearest.campus} (${nearest.distanceKm} km away).`
+          `Showing hostels near ${nearest.campus} (${nearest.distanceKm} km)`
         );
         setTimeout(() => setToastMessage(null), 4500);
         setLocating(false);
@@ -201,7 +201,7 @@ export default function HomePage() {
         window.dispatchEvent(new Event('hc_saved_updated'));
       } catch {}
 
-      setToastMessage(exists ? 'Removed from your Saved Rooms' : 'Saved! Tap the heart icon at the top to view your saved rooms anytime.');
+      setToastMessage(exists ? 'Removed from Cart' : 'Added to Cart — view anytime at the top');
       setTimeout(() => setToastMessage(null), 3500);
 
       if (currentUser?.id) {
@@ -766,11 +766,11 @@ export default function HomePage() {
       {/* Footer */}
       <Footer />
 
-      {/* Toast Notification for Shortlist / Like feedback */}
+      {/* Toast Notification (Rectangular with slightly rounded corners) */}
       {toastMessage && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-[#0f3a98] text-white px-5 py-3 rounded-full shadow-2xl flex items-center gap-2.5 text-xs font-medium border border-[#ffbe00]/30 animate-in fade-in slide-in-from-bottom-4 duration-200">
-          <FaIcon icon="fa-solid fa-heart" className="text-[#ffbe00] text-sm" />
-          <span>{toastMessage}</span>
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-[#0f3a98] text-white px-4 py-2.5 rounded-lg shadow-xl flex items-center gap-2 text-xs font-medium border border-white/15 max-w-[90vw] animate-in fade-in slide-in-from-bottom-4 duration-200">
+          <FaIcon icon="fa-solid fa-cart-shopping" className="text-[#ffbe00] text-xs shrink-0" />
+          <span className="truncate">{toastMessage}</span>
         </div>
       )}
     </div>
