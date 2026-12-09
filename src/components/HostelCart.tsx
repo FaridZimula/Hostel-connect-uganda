@@ -18,6 +18,7 @@ export default function HostelCart() {
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'bookings' | 'liked'>('bookings');
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const shortlistStorageKey = currentUser?.id
@@ -168,6 +169,41 @@ export default function HostelCart() {
       setTimeout(() => setToast(null), 3500);
     } finally {
       setConfirmingId(null);
+    }
+  };
+
+  const handleCancelBooking = async (item: StudentBookingItem) => {
+    setCancellingId(item.id);
+    setToast(null);
+    try {
+      if (item.id && !item.id.startsWith('local_')) {
+        await fetch('/api/v1/inspections', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: item.id, status: 'cancelled' }),
+        });
+      }
+      const remaining = bookings.filter(b => b.ref !== item.ref && b.id !== item.id);
+      setBookings(remaining);
+      try {
+        localStorage.setItem(LOCAL_BOOKINGS_KEY, JSON.stringify(remaining));
+        // Clear any per-hostel booking lock so the student can book again later
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(`hc_broker_booking_${item.hostelId}_`)) {
+            localStorage.removeItem(k);
+          }
+        }
+      } catch {}
+      window.dispatchEvent(new Event('hc_bookings_updated'));
+      window.dispatchEvent(new Event('hc_broker_alerts_updated'));
+      setToast(`Booking cancelled for ${item.hostelName}.`);
+      setTimeout(() => setToast(null), 3500);
+    } catch {
+      setToast('Could not cancel booking right now. Please try again.');
+      setTimeout(() => setToast(null), 3500);
+    } finally {
+      setCancellingId(null);
     }
   };
 
@@ -362,10 +398,10 @@ export default function HostelCart() {
                         </div>
 
                         {!isCompleted && (
-                          <div className="space-y-1.5">
+                          <div className="space-y-2">
                             <button
                               type="button"
-                              disabled={isPending || confirmingId === item.id}
+                              disabled={isPending || confirmingId === item.id || cancellingId === item.id}
                               onClick={() => handleConfirmRoomEntered(item)}
                               className={`w-full py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
                                 isAccepted
@@ -384,6 +420,16 @@ export default function HostelCart() {
                                     ? 'Confirm Hostel Room Entered'
                                     : 'Waiting for Broker Approval'}
                               </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={cancellingId === item.id || confirmingId === item.id}
+                              onClick={() => handleCancelBooking(item)}
+                              className="w-full py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-xs transition"
+                            >
+                              <FaIcon icon="fa-solid fa-xmark" className="text-xs text-white" />
+                              <span>{cancellingId === item.id ? 'Cancelling...' : 'Cancel Booking'}</span>
                             </button>
                           </div>
                         )}
