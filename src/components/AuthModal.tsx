@@ -40,7 +40,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
   const [regPassword, setRegPassword] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
   const [role, setRole] = useState<UserRole>('student');
-  const [university, setUniversity] = useState('Makerere University');
+  const [university, setUniversity] = useState('');
   const [course, setCourse] = useState('');
   const [operatingArea, setOperatingArea] = useState('');
   const [experienceLevel, setExperienceLevel] = useState('1 – 2 years');
@@ -53,6 +53,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
     if (isOpen) {
       setMode(initialMode);
       setRegisterStep(1);
+      setUniversity('');
       setRecoverStep('request');
       setRecoverSuccess('');
       setError('');
@@ -87,7 +88,11 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
     }
   };
 
-  const handleNextRegisterStep = () => {
+  const handleNextRegisterStep = (e?: React.MouseEvent | React.FormEvent) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     setError('');
     if (registerStep === 1) {
       if (!regName.trim()) {
@@ -122,7 +127,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (registerStep < 3) {
-      handleNextRegisterStep();
+      handleNextRegisterStep(e);
       return;
     }
     if (!regName.trim()) {
@@ -133,6 +138,14 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
     if (!regEmail.trim() || !regEmail.includes('@') || !regEmail.includes('.')) {
       setError('Please enter a valid email address');
       setRegisterStep(2);
+      return;
+    }
+    if (!university) {
+      setError(
+        role === 'student'
+          ? 'Please select your university before creating your account'
+          : 'Please select the primary campus you serve'
+      );
       return;
     }
     if (role !== 'student' && !operatingArea.trim()) {
@@ -750,10 +763,12 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
                         <label className="block text-xs font-medium text-slate-700 mb-1">Your University</label>
                         <BoundedSelect
                           value={university}
-                          onChange={setUniversity}
+                          onChange={(val) => { setUniversity(val); setError(''); }}
+                          placeholder="Select your university..."
                           className="text-sm"
                           buttonClassName="rounded-xl border-slate-300"
                           options={[
+                            { value: '', label: 'Select your university...' },
                             { value: 'Makerere University', label: 'Makerere University' },
                             { value: 'MUBS', label: 'MUBS (Makerere Business School)' },
                             { value: 'Kyambogo University', label: 'Kyambogo University' },
@@ -781,10 +796,12 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
                         </label>
                         <BoundedSelect
                           value={university}
-                          onChange={setUniversity}
+                          onChange={(val) => { setUniversity(val); setError(''); }}
+                          placeholder="Select primary campus..."
                           className="text-sm"
                           buttonClassName="rounded-xl border-slate-300"
                           options={[
+                            { value: '', label: 'Select primary campus...' },
                             { value: 'Makerere University', label: 'Makerere University' },
                             { value: 'MUBS', label: 'MUBS (Makerere Business School)' },
                             { value: 'Kyambogo University', label: 'Kyambogo University' },
@@ -857,6 +874,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
 
                 {registerStep < 3 ? (
                   <button
+                    key="register-continue-btn"
                     type="button"
                     onClick={handleNextRegisterStep}
                     className="flex-1 py-2.5 rounded-xl bg-[#0f3a98] hover:bg-[#0a2666] text-white font-medium text-sm shadow-md transition flex items-center justify-center gap-2"
@@ -866,6 +884,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
                   </button>
                 ) : (
                   <button
+                    key="register-submit-btn"
                     type="submit"
                     disabled={loading}
                     className="flex-1 py-2.5 rounded-xl bg-[#0f3a98] hover:bg-[#0a2666] disabled:opacity-60 text-white font-medium text-sm shadow-md transition flex items-center justify-center gap-2"

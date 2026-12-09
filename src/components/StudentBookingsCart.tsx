@@ -101,8 +101,14 @@ export default function StudentBookingsCart() {
   useEffect(() => {
     loadBookings();
     const handler = () => loadBookings();
+    const interval = setInterval(loadBookings, 15000);
     window.addEventListener('hc_bookings_updated', handler);
-    return () => window.removeEventListener('hc_bookings_updated', handler);
+    window.addEventListener('focus', handler);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('hc_bookings_updated', handler);
+      window.removeEventListener('focus', handler);
+    };
   }, [loadBookings]);
 
   // Refresh live broker approval status whenever the drawer is opened

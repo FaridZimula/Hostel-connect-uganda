@@ -50,6 +50,7 @@ export function BrokerRequestsPanel({
   const [inspections, setInspections] = useState<InspectionBookingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [actionToast, setActionToast] = useState<string | null>(null);
 
   const loadInspections = useCallback(async () => {
     setLoading(true);
@@ -84,6 +85,15 @@ export function BrokerRequestsPanel({
       const data = await res.json();
       if (data.success) {
         setInspections(prev => prev.map(item => (item.id === id ? { ...item, status } : item)));
+        window.dispatchEvent(new Event('hc_broker_alerts_updated'));
+        setActionToast(
+          status === 'accepted'
+            ? 'Appointment approved! The student has been notified in their My Bookings cart.'
+            : status === 'completed'
+              ? 'Inspection marked as completed.'
+              : 'Appointment declined.'
+        );
+        setTimeout(() => setActionToast(null), 4000);
       }
     } finally {
       setUpdatingId(null);
@@ -108,6 +118,13 @@ export function BrokerRequestsPanel({
           <span>Refresh</span>
         </button>
       </div>
+
+      {actionToast && (
+        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
+          <FaIcon icon="fa-solid fa-circle-check" className="text-emerald-600 shrink-0" />
+          <span>{actionToast}</span>
+        </div>
+      )}
 
       {loading ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">
@@ -221,18 +238,29 @@ export function BrokerRequestsPanel({
                   )}
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 flex-wrap">
                   {item.status === 'pending' && (
-                    <button
-                      type="button"
-                      disabled={updatingId === item.id}
-                      onClick={() => handleUpdateStatus(item.id, 'accepted')}
-                      className="px-3 py-1.5 rounded-lg bg-[#e8effc] hover:bg-blue-100 text-[#0f3a98] text-xs font-semibold transition"
-                    >
-                      Accept Meetup
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        disabled={updatingId === item.id}
+                        onClick={() => handleUpdateStatus(item.id, 'accepted')}
+                        className="px-3.5 py-2 rounded-xl bg-[#0f3a98] hover:bg-[#0a2666] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition"
+                      >
+                        <FaIcon icon="fa-solid fa-circle-check" className="text-xs text-[#ffbe00]" />
+                        <span>Approve Appointment</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={updatingId === item.id}
+                        onClick={() => handleUpdateStatus(item.id, 'cancelled')}
+                        className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition"
+                      >
+                        Decline
+                      </button>
+                    </>
                   )}
-                  {item.status !== 'completed' && item.status !== 'cancelled' && (
+                  {item.status === 'accepted' && (
                     <button
                       type="button"
                       disabled={updatingId === item.id}

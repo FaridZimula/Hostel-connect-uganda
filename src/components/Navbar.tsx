@@ -4,8 +4,8 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import FaIcon from './FaIcon';
-import StudentBookingsCart from './StudentBookingsCart';
-import SavedHostelsCart from './SavedHostelsCart';
+import HostelCart from './HostelCart';
+import BrokerAlertsBell from './BrokerAlertsBell';
 
 interface NavbarProps {
   onOpenAuth?: (mode: 'login' | 'register') => void;
@@ -58,11 +58,11 @@ export default function Navbar({ onOpenAuth, shortlistCount = 0, onOpenCompare }
 
         {/* User Account / Login & Register Action */}
         <div className="flex items-center gap-2.5 shrink-0">
-          {/* Saved / Liked Rooms Cart (Only appears when user has saved rooms) */}
-          <SavedHostelsCart />
+          {/* Broker Live Appointment Alerts Bell (Only appears for signed-in brokers) */}
+          <BrokerAlertsBell />
 
-          {/* Student Booked Hostels Cart (Only appears after booking a room) */}
-          <StudentBookingsCart />
+          {/* Unified E-Commerce Hostel Cart (Liked Hostels + Bookings Awaiting Approval) */}
+          <HostelCart />
 
           <Link
             href="/contact"

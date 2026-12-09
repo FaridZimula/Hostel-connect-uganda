@@ -298,6 +298,7 @@ export default function SellerPortalPage() {
   const [offers, setOffers] = useState<Offer[]>([]);
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [subscription, setSubscription] = useState<UserSubscription | null>(null);
+  const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
   const [analyticsTimeframe, setAnalyticsTimeframe] = useState<'today' | '7days' | 'semester'>('semester');
   const [selectedHostelForAnalytics, setSelectedHostelForAnalytics] = useState<string>('hst_olympia');
   const [analyticsData, setAnalyticsData] = useState<any>(null);
@@ -410,6 +411,44 @@ export default function SellerPortalPage() {
   useEffect(() => {
     loadData();
   }, [currentUser]);
+
+  // Honor ?tab=requests or ?tab=wallet query params and poll pending broker appointment alerts
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const tabParam = new URLSearchParams(window.location.search).get('tab');
+      if (tabParam === 'requests' || tabParam === 'wallet' || tabParam === 'listings' || tabParam === 'analytics' || tabParam === 'add') {
+        setActiveTab(tabParam);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (currentUser?.role !== 'broker' || (!currentUser.id && !currentUser.email)) {
+      setPendingRequestsCount(0);
+      return;
+    }
+    const fetchPendingCount = async () => {
+      try {
+        const qs = new URLSearchParams();
+        if (currentUser.id) qs.set('userId', currentUser.id);
+        if (currentUser.email) qs.set('email', currentUser.email);
+        const res = await fetch(`/api/v1/inspections?${qs.toString()}`, { cache: 'no-store' });
+        const data = await res.json();
+        if (data?.success && Array.isArray(data.inspections)) {
+          setPendingRequestsCount(
+            data.inspections.filter((i: any) => i.status === 'pending').length
+          );
+        }
+      } catch {}
+    };
+    fetchPendingCount();
+    const interval = setInterval(fetchPendingCount, 12000);
+    window.addEventListener('hc_broker_alerts_updated', fetchPendingCount);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('hc_broker_alerts_updated', fetchPendingCount);
+    };
+  }, [currentUser?.id, currentUser?.email, currentUser?.role]);
 
   useEffect(() => {
     loadAnalytics();
@@ -925,11 +964,16 @@ export default function SellerPortalPage() {
                     <>
                       <button
                         onClick={() => setActiveTab('requests')}
-                        className={`px-3.5 py-2.5 sm:py-2 rounded-lg transition text-center whitespace-nowrap ${
+                        className={`px-3.5 py-2.5 sm:py-2 rounded-lg transition text-center whitespace-nowrap inline-flex items-center justify-center gap-1.5 ${
                           activeTab === 'requests' ? 'bg-[#0f3a98] text-[#ffbe00] shadow-sm' : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        Client Requests
+                        <span>Client Requests</span>
+                        {pendingRequestsCount > 0 && (
+                          <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#ffbe00] text-[#0f3a98] text-[10px] font-bold inline-flex items-center justify-center">
+                            {pendingRequestsCount}
+                          </span>
+                        )}
                       </button>
                       <button
                         onClick={() => setActiveTab('wallet')}
@@ -971,6 +1015,33 @@ export default function SellerPortalPage() {
             </div>
           );
         })()}
+
+        {/* LIVE PENDING APPOINTMENT ALERT BANNER FOR BROKERS */}
+        {currentUser?.role === 'broker' && pendingRequestsCount > 0 && activeTab !== 'requests' && (
+          <div className="rounded-2xl bg-[#0f3a98] text-white p-4 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-white text-[#0f3a98] flex items-center justify-center shrink-0 shadow-xs">
+                <FaIcon icon="fa-solid fa-bell" className="text-sm text-[#0f3a98]" />
+              </div>
+              <div>
+                <div className="text-sm font-semibold">
+                  {pendingRequestsCount} Pending Student Appointment{pendingRequestsCount === 1 ? '' : 's'} Waiting for Your Approval
+                </div>
+                <div className="text-xs text-blue-200 mt-0.5">
+                  Review and approve the meetup so the student can proceed with the hostel inspection.
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('requests')}
+              className="px-4 py-2.5 rounded-xl bg-[#ffbe00] hover:bg-[#e5aa00] text-[#0f3a98] text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm shrink-0 transition"
+            >
+              <span>Review &amp; Approve</span>
+              <FaIcon icon="fa-solid fa-arrow-right" className="text-[10px]" />
+            </button>
+          </div>
+        )}
 
         {/* BROKER CLIENT INSPECTION REQUESTS */}
         {activeTab === 'requests' && (
