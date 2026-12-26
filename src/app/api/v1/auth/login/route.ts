@@ -33,7 +33,11 @@ export async function POST(request: Request) {
     if (dbUser) {
       if (dbUser.status === 'suspended') {
         return NextResponse.json(
-          { success: false, error: 'Your account has been temporarily suspended by an administrator. Please contact support.' },
+          {
+            success: false,
+            error:
+              'Your account has been suspended. Please contact Hostel Connect Uganda on WhatsApp at 0793919128 for assistance.',
+          },
           { status: 403 }
         );
       }

@@ -41,7 +41,7 @@ export async function POST(request: Request) {
       emailVal
         ? prisma.user.findFirst({
             where: { email: { equals: emailVal, mode: 'insensitive' } },
-            select: { id: true },
+            select: { id: true, status: true },
           })
         : Promise.resolve(null),
       phoneDigits.length >= 9
@@ -52,11 +52,22 @@ export async function POST(request: Request) {
                 { phone: { endsWith: phoneDigits } },
               ],
             },
-            select: { id: true },
+            select: { id: true, status: true },
           })
         : Promise.resolve(null),
       bcrypt.hash(rawPassword, 8),
     ]);
+
+    if (existingByEmail?.status === 'suspended' || existingByPhone?.status === 'suspended') {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            'Your account has been suspended. You cannot create a new account with this email or phone number. Please contact us on WhatsApp at 0793919128.',
+        },
+        { status: 403 }
+      );
+    }
 
     if (existingByEmail) {
       return NextResponse.json(

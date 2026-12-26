@@ -178,7 +178,7 @@ export default function HomePage() {
       window.history.replaceState({}, '', window.location.pathname);
     } else if (authErr) {
       const errMap: Record<string, string> = {
-        account_suspended: 'Your account has been temporarily suspended by an administrator.',
+        account_suspended: 'Your account has been suspended. Please contact us on WhatsApp at 0793919128.',
         google_not_configured: 'Google Sign-In is not configured yet in environment variables.',
         google_cancelled: 'Google Sign-In was cancelled.',
         token_exchange_failed: 'Google token exchange failed (check GOOGLE_CLIENT_SECRET & GOOGLE_REDIRECT_URI in Vercel).',
