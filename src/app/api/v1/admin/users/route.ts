@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { ensurePostgresHydrated, syncUserToPostgres } from '@/lib/pg-sync';
 import { getDatabase } from '@/lib/data-store';
-import { requireAdmin } from '@/lib/auth-server';
+import { isAuthorizedAdminEmail, requireAdmin } from '@/lib/auth-server';
 
 // GET /api/v1/admin/users?role=broker|custodian|student|admin
 export async function GET(request: Request) {
@@ -176,6 +176,84 @@ export async function PATCH(request: Request) {
   } catch (err: any) {
     return NextResponse.json(
       { success: false, error: err?.message || 'Failed to update user' },
+      { status: 500 }
+    );
+  }
+}
+
+// DELETE /api/v1/admin/users?userId=... - Permanently delete a user and all their personal records
+export async function DELETE(request: Request) {
+  try {
+    const auth = await requireAdmin();
+    if (auth.errorResponse) return auth.errorResponse;
+
+    const { searchParams } = new URL(request.url);
+    let userId = searchParams.get('userId') || '';
+    if (!userId) {
+      try {
+        const body = await request.json();
+        userId = String(body.userId || '').trim();
+      } catch {}
+    }
+
+    if (!userId) {
+      return NextResponse.json({ success: false, error: 'userId is required' }, { status: 400 });
+    }
+
+    if (userId === auth.user.id) {
+      return NextResponse.json(
+        { success: false, error: 'You cannot delete your own active admin account.' },
+        { status: 400 }
+      );
+    }
+
+    const existing = await prisma.user.findUnique({ where: { id: userId } });
+    if (!existing) {
+      return NextResponse.json({ success: false, error: 'User not found' }, { status: 404 });
+    }
+
+    if (existing.role === 'admin' || isAuthorizedAdminEmail(existing.email)) {
+      return NextResponse.json(
+        { success: false, error: 'Authorized administrator accounts cannot be deleted.' },
+        { status: 403 }
+      );
+    }
+
+    // Clean up auxiliary user records and permanently delete the User (cascades offers/subscriptions/payments)
+    await prisma.$transaction([
+      prisma.savedHostel.deleteMany({ where: { userId } }),
+      prisma.hostelUnlock.deleteMany({ where: { userId } }),
+      prisma.passwordResetToken.deleteMany({ where: { userId } }),
+      prisma.walletTransaction.deleteMany({ where: { userId } }),
+      prisma.lead.deleteMany({ where: { studentId: userId } }),
+      prisma.user.delete({ where: { id: userId } }),
+    ]);
+
+    // Sync in-memory cache immediately
+    const db = getDatabase();
+    db.users = db.users.filter(u => u.id !== userId);
+    db.offers = db.offers.filter(o => o.userId !== userId);
+
+    await prisma.auditLog.create({
+      data: {
+        id: `aud_usr_del_${Date.now()}`,
+        actorId: auth.user.id,
+        actorName: auth.user.name,
+        action: 'USER_DELETED_PERMANENTLY',
+        entity: 'user',
+        entityId: userId,
+        before: { name: existing.name, email: existing.email, phone: existing.phone, role: existing.role },
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      deletedUserId: userId,
+      message: `${existing.name} has been permanently deleted.`,
+    });
+  } catch (err: any) {
+    return NextResponse.json(
+      { success: false, error: err?.message || 'Failed to delete user' },
       { status: 500 }
     );
   }

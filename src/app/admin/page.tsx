@@ -594,6 +594,28 @@ export default function AdminPanelPage() {
     }
   };
 
+  const handleDeleteUser = async (user: AdminUserRow) => {
+    const confirmed = confirm(
+      `Permanently delete ${user.name} (${user.email || user.phone})?\n\nThis completely removes their account, listings/offers, saved rooms, and wallet history from the database and cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    try {
+      const res = await adminFetch(`/api/v1/admin/users?userId=${encodeURIComponent(user.id)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (data.success) {
+        setUsers(prev => prev.filter(u => u.id !== user.id));
+        flashMsg(data.message || `${user.name} has been permanently deleted.`);
+      } else {
+        alert(data.error || 'Failed to delete user');
+      }
+    } catch (err: any) {
+      alert(err?.message || 'Network error while deleting user');
+    }
+  };
+
   const handleDeleteFlyer = async (id: string) => {
     if (!confirm('Delete this flyer from Uni Market?')) return;
     const res = await adminFetch(`/api/v1/admin/flyers?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -1758,16 +1780,26 @@ return (
                           {u.isVerified ? 'Unverify' : 'Verify'}
                         </button>
                         {u.role !== 'admin' && (
-                          <button
-                            onClick={() => handleToggleUserStatus(u)}
-                            className={`px-2.5 py-1 rounded-lg font-semibold ${
-                              u.status === 'suspended'
-                                ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                                : 'bg-rose-600 text-white hover:bg-rose-700'
-                            }`}
-                          >
-                            {u.status === 'suspended' ? 'Unsuspend' : 'Suspend'}
-                          </button>
+                          <>
+                            <button
+                              onClick={() => handleToggleUserStatus(u)}
+                              className={`px-2.5 py-1 rounded-lg font-semibold ${
+                                u.status === 'suspended'
+                                  ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                                  : 'bg-amber-500 text-white hover:bg-amber-600'
+                              }`}
+                            >
+                              {u.status === 'suspended' ? 'Unsuspend' : 'Suspend'}
+                            </button>
+                            <button
+                              onClick={() => handleDeleteUser(u)}
+                              title={`Permanently delete ${u.name}`}
+                              className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold inline-flex items-center gap-1 transition"
+                            >
+                              <FaIcon icon="fa-solid fa-trash-can" className="text-[10px]" />
+                              <span>Delete</span>
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>
