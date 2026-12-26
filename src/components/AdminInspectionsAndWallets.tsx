@@ -224,8 +224,8 @@ export default function AdminInspectionsAndWallets({
         <div
           className={`p-3.5 rounded-xl text-xs font-medium flex items-center gap-2 ${
             banner.type === 'ok'
-              ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
-              : 'bg-rose-50 border border-rose-200 text-rose-700'
+              ? 'bg-emerald-600 border border-emerald-600 text-white'
+              : 'bg-rose-600 border border-rose-600 text-white'
           }`}
         >
           <FaIcon icon={banner.type === 'ok' ? 'fa-solid fa-circle-check' : 'fa-solid fa-triangle-exclamation'} />

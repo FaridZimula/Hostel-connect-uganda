@@ -1083,8 +1083,8 @@ return (
             </div>
 
             {loginError && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
-                <FaIcon icon="fa-solid fa-triangle-exclamation" className="shrink-0" />
+              <div className="p-3.5 rounded-xl bg-rose-600 border border-rose-600 text-white text-xs font-medium flex items-center gap-2 shadow-sm">
+                <FaIcon icon="fa-solid fa-triangle-exclamation" className="shrink-0 text-white" />
                 <span>{loginError}</span>
               </div>
             )}

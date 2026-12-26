@@ -309,10 +309,10 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
         {/* Scrollable Form Body */}
         <div className="px-6 sm:px-8 py-5 space-y-4 overflow-y-auto flex-1">
           {error && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium space-y-2 animate-in fade-in">
-              <div className="flex items-start gap-2">
-                <FaIcon icon="fa-solid fa-triangle-exclamation" className="shrink-0 text-sm mt-0.5" />
-                <span>{error}</span>
+            <div className="p-3.5 rounded-xl bg-rose-600 border border-rose-600 text-white text-xs font-medium space-y-2.5 shadow-sm animate-in fade-in">
+              <div className="flex items-start gap-2.5">
+                <FaIcon icon="fa-solid fa-triangle-exclamation" className="shrink-0 text-sm text-white mt-0.5" />
+                <span className="leading-relaxed text-white">{error}</span>
               </div>
               {error.toLowerCase().includes('suspended') && (
                 <a
@@ -321,7 +321,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#25D366] hover:bg-[#20bd5a] text-white text-[11px] font-semibold shadow-xs transition"
                 >
-                  <FaIcon icon="fa-brands fa-whatsapp" className="text-xs" />
+                  <FaIcon icon="fa-brands fa-whatsapp" className="text-xs text-white" />
                   <span>Contact Support on WhatsApp (0793919128)</span>
                 </a>
               )}
