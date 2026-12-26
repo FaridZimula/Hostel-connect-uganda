@@ -108,16 +108,6 @@ export default function Navbar({ onOpenAuth, shortlistCount = 0, onOpenCompare }
                   )}
                 </div>
               </div>
-              {onOpenAuth && (
-                <button
-                  onClick={() => onOpenAuth('login')}
-                  title="Switch Account Role"
-                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-[#0f3a98] text-[#0f3a98] hover:bg-[#e8effc] text-xs font-medium transition flex items-center gap-1"
-                >
-                  <FaIcon icon="fa-solid fa-repeat" className="text-[11px]" />
-                  <span>Switch</span>
-                </button>
-              )}
               <button
                 onClick={logout}
                 title="Log out"
@@ -203,33 +193,18 @@ export default function Navbar({ onOpenAuth, shortlistCount = 0, onOpenCompare }
                   </div>
                 </div>
 
-                {/* Balanced 2-Column Account Actions */}
-                <div className={`grid gap-2 ${onOpenAuth ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                  {onOpenAuth && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        onOpenAuth('login');
-                      }}
-                      className="w-full py-2 px-3 rounded-xl bg-[#0f3a98] hover:bg-[#0a2666] text-white text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap shadow-xs transition"
-                    >
-                      <FaIcon icon="fa-solid fa-repeat" className="text-[11px] text-[#ffbe00]" />
-                      <span>Switch Account</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      logout();
-                      setMobileMenuOpen(false);
-                    }}
-                    className="w-full py-2 px-3 rounded-xl border border-blue-200 bg-white hover:bg-slate-50 text-[#0f3a98] text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap transition"
-                  >
-                    <FaIcon icon="fa-solid fa-right-from-bracket" className="text-xs" />
-                    <span>Log out</span>
-                  </button>
-                </div>
+                {/* Account Action: Log out */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    logout();
+                    setMobileMenuOpen(false);
+                  }}
+                  className="w-full py-2 px-3 rounded-xl border border-blue-200 bg-white hover:bg-slate-50 text-[#0f3a98] text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap transition"
+                >
+                  <FaIcon icon="fa-solid fa-right-from-bracket" className="text-xs" />
+                  <span>Log out</span>
+                </button>
               </div>
 
               {(currentUser.role === 'custodian' || currentUser.role === 'broker') && (
