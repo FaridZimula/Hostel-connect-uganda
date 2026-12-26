@@ -844,6 +844,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
                           className="text-sm"
                           buttonClassName="rounded-xl border-slate-300"
                           options={[
+                            { value: 'No experience', label: 'No experience' },
                             { value: 'Less than 1 year', label: 'Less than 1 year' },
                             { value: '1 – 2 years', label: '1 – 2 years' },
                             { value: '3 – 5 years', label: '3 – 5 years' },
