@@ -82,9 +82,19 @@ export async function POST(request: Request) {
       message: 'Password reset successfully! You can now sign in with your new password.',
     });
   } catch (err: any) {
+    console.error('[reset-password] error:', err);
+    const isDbError =
+      err?.code === 'P1001' ||
+      err?.code === 'P1002' ||
+      /can't reach database server|timed out|prisma/i.test(String(err?.message || ''));
     return NextResponse.json(
-      { success: false, error: err?.message || 'Failed to reset password.' },
-      { status: 500 }
+      {
+        success: false,
+        error: isDbError
+          ? 'Our database server is temporarily unreachable. Please try again in a moment.'
+          : 'Failed to reset password. Please try again.',
+      },
+      { status: isDbError ? 503 : 500 }
     );
   }
 }

@@ -93,9 +93,19 @@ export async function POST(request: Request) {
       message: `We sent a 6-digit recovery code to ${maskEmail(dbUser.email)}. It expires in 15 minutes.`,
     });
   } catch (err: any) {
+    console.error('[forgot-password] error:', err);
+    const isDbError =
+      err?.code === 'P1001' ||
+      err?.code === 'P1002' ||
+      /can't reach database server|timed out|prisma/i.test(String(err?.message || ''));
     return NextResponse.json(
-      { success: false, error: err?.message || 'Failed to start account recovery.' },
-      { status: 500 }
+      {
+        success: false,
+        error: isDbError
+          ? 'Our database server is temporarily unreachable. Please try again in a moment.'
+          : 'Failed to start account recovery. Please try again.',
+      },
+      { status: isDbError ? 503 : 500 }
     );
   }
 }

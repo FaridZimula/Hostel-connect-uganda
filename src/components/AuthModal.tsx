@@ -279,15 +279,15 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
                 : 'Join as a Student, Custodian, or Broker in Uganda'}
           </p>
 
-          {/* Mode Tabs (Sign In / Register) */}
-          <div className="flex rounded-xl bg-slate-100 p-1 mt-3">
+          {/* Mode Buttons (Sign In / Create Account) */}
+          <div className="grid grid-cols-2 gap-3 mt-3.5">
             <button
               type="button"
               onClick={() => { setMode('login'); setError(''); }}
-              className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-all ${
+              className={`py-2 px-3 text-xs font-medium rounded-xl border transition-all ${
                 mode === 'login'
-                  ? 'bg-[#0f3a98] text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#0f3a98] text-white border-[#0f3a98] shadow-sm'
+                  : 'bg-white text-slate-700 border-slate-300 hover:border-[#0f3a98] hover:text-[#0f3a98] hover:bg-blue-50/40'
               }`}
             >
               Sign In
@@ -295,10 +295,10 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
             <button
               type="button"
               onClick={() => { setMode('register'); setRegisterStep(1); setError(''); }}
-              className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-all ${
+              className={`py-2 px-3 text-xs font-medium rounded-xl border transition-all ${
                 mode === 'register'
-                  ? 'bg-[#0f3a98] text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#0f3a98] text-white border-[#0f3a98] shadow-sm'
+                  : 'bg-white text-slate-700 border-slate-300 hover:border-[#0f3a98] hover:text-[#0f3a98] hover:bg-blue-50/40'
               }`}
             >
               Create Account
