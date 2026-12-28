@@ -60,9 +60,9 @@ export default function Footer() {
                   <FaIcon icon="fa-solid fa-location-dot" className="text-[#ffbe00] text-[11px]" />
                   Kampala, Uganda
                 </span>
-                <a href="mailto:support@hostelconnect.ug" className="inline-flex items-center gap-1.5 hover:text-[#ffbe00] transition-colors">
+                <a href="mailto:hostelconnectuganda@gmail.com" className="inline-flex items-center gap-1.5 hover:text-[#ffbe00] transition-colors">
                   <FaIcon icon="fa-solid fa-envelope" className="text-[#ffbe00] text-[11px]" />
-                  support@hostelconnect.ug
+                  hostelconnectuganda@gmail.com
                 </a>
               </div>
 

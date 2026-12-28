@@ -12,8 +12,40 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
-  title: 'Hostel Connect Uganda | University Hostel Marketplace',
-  description: 'Verified student hostels near Makerere, MUBS, Kyambogo and other Ugandan universities. Direct contact with custodians and verified campus scouts.',
+  metadataBase: new URL('https://www.hostelconnectug.com'),
+  title: {
+    default: 'Hostel Connect Uganda | University Hostel Marketplace',
+    template: '%s | Hostel Connect Uganda',
+  },
+  description:
+    'Verified student hostels near Makerere, MUBS, Kyambogo, UCU, and KIU. Book directly with verified custodians and campus brokers across Uganda.',
+  alternates: {
+    canonical: '/',
+  },
+  openGraph: {
+    type: 'website',
+    locale: 'en_UG',
+    url: 'https://www.hostelconnectug.com',
+    siteName: 'Hostel Connect Uganda',
+    title: 'Hostel Connect Uganda | Verified University Hostels',
+    description:
+      'Find and book verified student hostels near Makerere, MUBS, Kyambogo, UCU, and KIU with trusted custodians and campus brokers.',
+    images: [
+      {
+        url: '/WEB%20BANNER%201.png',
+        width: 1200,
+        height: 630,
+        alt: 'Hostel Connect Uganda - University Hostel Marketplace',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Hostel Connect Uganda | Verified University Hostels',
+    description:
+      'Find and book verified student hostels near Makerere, MUBS, Kyambogo, UCU, and KIU.',
+    images: ['/WEB%20BANNER%201.png'],
+  },
   manifest: '/manifest.webmanifest',
   icons: {
     icon: [
