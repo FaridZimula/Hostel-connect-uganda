@@ -1253,8 +1253,8 @@ return (
           </div>
 
           {adminActionMsg && (
-          <div className="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-medium flex items-center gap-2">
-            <FaIcon icon="fa-solid fa-circle-check" className="text-emerald-600" />
+          <div className="mb-5 p-3.5 rounded-xl bg-emerald-600 border border-emerald-700 text-white text-xs sm:text-sm font-medium flex items-center gap-2 shadow-sm">
+            <FaIcon icon="fa-solid fa-circle-check" className="text-white" />
             <span>{adminActionMsg}</span>
           </div>
         )}
@@ -2027,7 +2027,7 @@ return (
           <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm max-w-2xl">
             <h2 className="text-base font-bold text-slate-900 mb-4">Merge Duplicate Hostels</h2>
             {mergeSuccessMsg && (
-              <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
+              <div className="mb-4 p-3 rounded-xl bg-emerald-600 border border-emerald-700 text-white text-xs font-medium shadow-sm">
                 {mergeSuccessMsg}
               </div>
             )}

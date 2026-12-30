@@ -120,8 +120,8 @@ export function BrokerRequestsPanel({
       </div>
 
       {actionToast && (
-        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
-          <FaIcon icon="fa-solid fa-circle-check" className="text-emerald-600 shrink-0" />
+        <div className="p-3 rounded-xl bg-emerald-600 border border-emerald-700 text-white text-xs font-medium flex items-center gap-2 shadow-sm">
+          <FaIcon icon="fa-solid fa-circle-check" className="text-white shrink-0" />
           <span>{actionToast}</span>
         </div>
       )}

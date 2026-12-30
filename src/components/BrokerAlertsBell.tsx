@@ -153,8 +153,8 @@ export default function BrokerAlertsBell() {
             {/* Body */}
             <div className="p-4 overflow-y-auto space-y-3 flex-1 bg-[#f8fafc]">
               {toast && (
-                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
-                  <FaIcon icon="fa-solid fa-circle-check" className="text-emerald-600 shrink-0" />
+                <div className="p-3 rounded-xl bg-emerald-600 border border-emerald-700 text-white text-xs font-medium flex items-center gap-2 shadow-sm">
+                  <FaIcon icon="fa-solid fa-circle-check" className="text-white shrink-0" />
                   <span>{toast}</span>
                 </div>
               )}

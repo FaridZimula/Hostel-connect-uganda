@@ -444,8 +444,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
                 </div>
 
                 {recoverSuccess && mode === 'login' && (
-                  <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
-                    <FaIcon icon="fa-solid fa-circle-check" className="shrink-0 text-emerald-600" />
+                  <div className="p-2.5 rounded-xl bg-emerald-600 border border-emerald-700 text-white text-xs font-medium flex items-center gap-2 shadow-sm">
+                    <FaIcon icon="fa-solid fa-circle-check" className="shrink-0 text-white" />
                     <span>{recoverSuccess}</span>
                   </div>
                 )}
@@ -465,8 +465,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
             /* ================= ACCOUNT RECOVERY MODE (EMAIL / PHONE LOOKUP) ================= */
             <div className="space-y-4">
               {recoverSuccess && (
-                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
-                  <FaIcon icon="fa-solid fa-circle-check" className="shrink-0 text-emerald-600" />
+                <div className="p-3 rounded-xl bg-emerald-600 border border-emerald-700 text-white text-xs font-medium flex items-center gap-2 shadow-sm">
+                  <FaIcon icon="fa-solid fa-circle-check" className="shrink-0 text-white" />
                   <span>{recoverSuccess}</span>
                 </div>
               )}
