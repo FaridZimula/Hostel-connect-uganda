@@ -779,6 +779,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
                           value={university}
                           onChange={(val) => { setUniversity(val); setError(''); }}
                           placeholder="Select your university..."
+                          searchable
+                          searchPlaceholder="Type university name..."
                           className="text-sm"
                           buttonClassName="rounded-xl border-slate-300"
                           options={[
@@ -808,6 +810,8 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
                           value={university}
                           onChange={(val) => { setUniversity(val); setError(''); }}
                           placeholder="Select primary campus..."
+                          searchable
+                          searchPlaceholder="Type university name..."
                           className="text-sm"
                           buttonClassName="rounded-xl border-slate-300"
                           options={[

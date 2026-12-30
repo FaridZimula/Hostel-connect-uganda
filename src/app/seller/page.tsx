@@ -1835,6 +1835,8 @@ export default function SellerPortalPage() {
                   <BoundedSelect
                     value={formCampus}
                     onChange={setFormCampus}
+                    searchable
+                    searchPlaceholder="Type university name..."
                     className="text-sm"
                     options={UGANDA_UNIVERSITIES}
                   />
@@ -2126,6 +2128,8 @@ export default function SellerPortalPage() {
                   <BoundedSelect
                     value={editCampus}
                     onChange={setEditCampus}
+                    searchable
+                    searchPlaceholder="Type university name..."
                     className="text-sm"
                     options={UGANDA_UNIVERSITIES}
                   />

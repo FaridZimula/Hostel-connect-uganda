@@ -129,6 +129,8 @@ export default function FilterBar({
               value={filters.campus}
               onChange={val => onChange({ ...filters, campus: val })}
               options={campusOptions}
+              searchable
+              searchPlaceholder="Type university name..."
               icon="fa-solid fa-graduation-cap"
               menuWidthClass="w-full min-w-[260px]"
             />
