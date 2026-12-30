@@ -16,6 +16,7 @@ import { INITIAL_HOSTELS } from '@/lib/data-store';
 import { useAuth } from '@/lib/auth-context';
 import { expandHostelsToRoomCards, formatUGX, matchesIndividualRoomType, matchesRoomTypeFilter } from '@/lib/utils';
 import { findNearestCampus, haversineDistanceKm, normalizeCampusName } from '@/lib/campus-gates';
+import { getUniversityLabel, matchesUniversity } from '@/lib/universities';
 import FaIcon from '@/components/FaIcon';
 
 export default function HomePage() {
@@ -271,7 +272,7 @@ export default function HomePage() {
         if (!matches) return false;
       }
 
-      if (effectiveCampus && !h.campus.toLowerCase().includes(effectiveCampus.toLowerCase())) {
+      if (effectiveCampus && !matchesUniversity(h.campus, effectiveCampus)) {
         return false;
       }
 
@@ -374,7 +375,7 @@ export default function HomePage() {
     }> = [];
 
     const sourceHostels = (effectiveCampus
-      ? hostels.filter(h => h.campus.toLowerCase().includes(effectiveCampus.toLowerCase()))
+      ? hostels.filter(h => matchesUniversity(h.campus, effectiveCampus))
       : hostels
     ).filter(h => h.ratingAvg >= 4.5 && (h.approvalStatus || 'approved') === 'approved');
 
@@ -542,7 +543,7 @@ export default function HomePage() {
             <div className="flex flex-col items-center text-center sm:flex-row sm:items-center sm:justify-between sm:text-left gap-2.5 sm:gap-3">
               <div className="min-w-0 flex flex-col items-center sm:items-start">
                 <h2 className="text-[19px] sm:text-[21px] font-semibold text-[#0f3a98] tracking-tight text-center sm:text-left leading-tight">
-                  {effectiveCampus ? `Flash Bookings • ${effectiveCampus}` : 'Flash Bookings'}
+                  {effectiveCampus ? `Flash Bookings • ${getUniversityLabel(effectiveCampus)}` : 'Flash Bookings'}
                 </h2>
                 <p className="text-[13px] sm:text-[14px] text-slate-500 font-normal mt-1 max-w-md text-center sm:text-left leading-snug">
                   Limited-time affordable rooms — book before they fill up
@@ -586,7 +587,7 @@ export default function HomePage() {
             <div className="flex flex-col items-center text-center sm:flex-row sm:items-center sm:justify-between sm:text-left gap-2.5 sm:gap-3 mb-4">
               <div className="min-w-0 flex flex-col items-center sm:items-start">
                 <h2 className="text-[19px] sm:text-[21px] font-semibold text-[#0f3a98] tracking-tight text-center sm:text-left leading-tight">
-                  {effectiveCampus ? `Just For You • ${effectiveCampus}` : 'Just For You'}
+                  {effectiveCampus ? `Just For You • ${getUniversityLabel(effectiveCampus)}` : 'Just For You'}
                 </h2>
                 <p className="text-[13px] sm:text-[14px] text-slate-500 font-normal mt-1 max-w-md text-center sm:text-left leading-snug">
                   Hostels picked for your campus &amp; budget

@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { formatUGX } from '@/lib/utils';
+import { UGANDA_UNIVERSITIES, getUniversityLabel } from '@/lib/universities';
 import FaIcon from './FaIcon';
 import CustomSelect, { SelectOption } from './CustomSelect';
 
@@ -49,11 +50,11 @@ export default function FilterBar({
 
   const campusOptions: SelectOption[] = [
     { id: '', label: 'All Universities', icon: 'fa-solid fa-building-columns' },
-    { id: 'Makerere University', label: 'Makerere University', icon: 'fa-solid fa-graduation-cap' },
-    { id: 'MUBS', label: 'MUBS (Nakawa)', icon: 'fa-solid fa-graduation-cap' },
-    { id: 'Kyambogo University', label: 'Kyambogo University', icon: 'fa-solid fa-graduation-cap' },
-    { id: 'Uganda Christian University', label: 'Uganda Christian University (UCU)', icon: 'fa-solid fa-graduation-cap' },
-    { id: 'KIU', label: 'KIU (Kansanga)', icon: 'fa-solid fa-graduation-cap' }
+    ...UGANDA_UNIVERSITIES.map(u => ({
+      id: u.value,
+      label: u.label,
+      icon: 'fa-solid fa-graduation-cap',
+    })),
   ];
 
   const sortOptions: SelectOption[] = [
@@ -112,12 +113,12 @@ export default function FilterBar({
         <div className="sm:col-span-3">
           {lockedCampus ? (
             <div
-              title={`Showing hostels strictly for ${lockedCampus}`}
+              title={`Showing hostels strictly for ${getUniversityLabel(lockedCampus)}`}
               className="w-full h-[42px] px-3.5 rounded-xl border border-[#0f3a98]/30 bg-[#e8effc]/70 text-[#0f3a98] text-xs sm:text-sm font-medium flex items-center justify-between gap-2"
             >
               <span className="flex items-center gap-2 min-w-0">
                 <FaIcon icon="fa-solid fa-graduation-cap" className="text-xs text-[#0f3a98] shrink-0" />
-                <span className="truncate">{lockedCampus}</span>
+                <span className="truncate">{getUniversityLabel(lockedCampus)}</span>
               </span>
               <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#0f3a98] text-white shrink-0">
                 My Campus

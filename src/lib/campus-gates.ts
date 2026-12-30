@@ -1,3 +1,5 @@
+import { resolveUniversityValue } from './universities';
+
 export interface CampusGateInfo {
   campus: string;
   gateName: string;
@@ -64,24 +66,13 @@ export const CAMPUS_GATES: Record<string, CampusGateInfo> = {
 };
 
 export function getCampusGate(campus: string): CampusGateInfo {
-  return CAMPUS_GATES[campus] || CAMPUS_GATES['Makerere University'];
+  const resolved = resolveUniversityValue(campus);
+  return CAMPUS_GATES[resolved] || CAMPUS_GATES[campus] || CAMPUS_GATES['Makerere University'];
 }
 
-/** Normalize university names from registration/profile into canonical CAMPUS_GATES keys. */
+/** Normalize university names from registration/profile into canonical university values. */
 export function normalizeCampusName(raw?: string | null): string {
-  if (!raw) return '';
-  const lower = raw.trim().toLowerCase();
-  if (!lower) return '';
-  if (lower.includes('mubs') || lower.includes('business school')) return 'MUBS';
-  if (lower.includes('makerere')) return 'Makerere University';
-  if (lower.includes('kyambogo') || lower.includes('kyu')) return 'Kyambogo University';
-  if (lower.includes('christian') || lower.includes('ucu') || lower.includes('mukono')) {
-    return 'Uganda Christian University';
-  }
-  if (lower.includes('kiu') || lower.includes('kampala international') || lower.includes('kansanga')) {
-    return 'KIU';
-  }
-  return CAMPUS_GATES[raw.trim()] ? raw.trim() : '';
+  return resolveUniversityValue(raw);
 }
 
 /** Haversine distance in kilometers between two GPS coordinates. */

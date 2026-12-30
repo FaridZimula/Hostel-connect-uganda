@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/data-store';
 import { checkForDuplicates, normalizeHostelName } from '@/lib/duplicate-detector';
 import { isDoubleRoomType, matchesIndividualRoomType, matchesRoomTypeFilter } from '@/lib/utils';
+import { matchesUniversity } from '@/lib/universities';
 import { requireAuth } from '@/lib/auth-server';
 import {
   ensurePostgresHydrated,
@@ -55,7 +56,7 @@ export async function GET(request: Request) {
     }
 
     // Campus filter
-    if (campus && !hostel.campus.toLowerCase().includes(campus.toLowerCase())) {
+    if (campus && !matchesUniversity(hostel.campus, campus)) {
       return false;
     }
 

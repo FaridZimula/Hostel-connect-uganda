@@ -117,27 +117,27 @@ export default function Footer() {
                 <ul className="space-y-1.5 text-xs text-blue-100 font-light">
                   <li>
                     <Link href="/?university=Makerere+University" className="hover:text-[#ffbe00] transition-colors">
-                      Makerere (Kikoni)
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href="/?university=MUBS" className="hover:text-[#ffbe00] transition-colors">
-                      MUBS (Nakawa)
+                      Makerere University
                     </Link>
                   </li>
                   <li>
                     <Link href="/?university=Kyambogo+University" className="hover:text-[#ffbe00] transition-colors">
-                      Kyambogo (Banda)
+                      Kyambogo University
                     </Link>
                   </li>
                   <li>
-                    <Link href="/?university=UCU+Mukono" className="hover:text-[#ffbe00] transition-colors">
-                      UCU (Mukono)
+                    <Link href="/?university=MUBS" className="hover:text-[#ffbe00] transition-colors">
+                      Makerere University Business School (MUBS)
                     </Link>
                   </li>
                   <li>
-                    <Link href="/?university=KIU+Kansanga" className="hover:text-[#ffbe00] transition-colors">
-                      KIU (Kansanga)
+                    <Link href="/?university=Uganda+Christian+University" className="hover:text-[#ffbe00] transition-colors">
+                      Uganda Christian University (UCU)
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/?university=KIU" className="hover:text-[#ffbe00] transition-colors">
+                      Kampala International University (KIU)
                     </Link>
                   </li>
                 </ul>

@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth-context';
 import { UserRole } from '@/types';
 import FaIcon from './FaIcon';
 import BoundedSelect from './BoundedSelect';
+import { UGANDA_UNIVERSITIES } from '@/lib/universities';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -782,11 +783,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
                           buttonClassName="rounded-xl border-slate-300"
                           options={[
                             { value: '', label: 'Select your university...' },
-                            { value: 'Makerere University', label: 'Makerere University' },
-                            { value: 'MUBS', label: 'MUBS (Makerere Business School)' },
-                            { value: 'Kyambogo University', label: 'Kyambogo University' },
-                            { value: 'Uganda Christian University', label: 'Uganda Christian University (UCU)' },
-                            { value: 'KIU', label: 'KIU (Kampala International University)' },
+                            ...UGANDA_UNIVERSITIES,
                           ]}
                         />
                       </div>
@@ -815,11 +812,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }: Au
                           buttonClassName="rounded-xl border-slate-300"
                           options={[
                             { value: '', label: 'Select primary campus...' },
-                            { value: 'Makerere University', label: 'Makerere University' },
-                            { value: 'MUBS', label: 'MUBS (Makerere Business School)' },
-                            { value: 'Kyambogo University', label: 'Kyambogo University' },
-                            { value: 'Uganda Christian University', label: 'Uganda Christian University (UCU)' },
-                            { value: 'KIU', label: 'KIU (Kampala International University)' },
+                            ...UGANDA_UNIVERSITIES,
                           ]}
                         />
                       </div>

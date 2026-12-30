@@ -7,6 +7,7 @@ import { Hostel } from '@/types';
 import FaIcon from '@/components/FaIcon';
 import BoundedSelect from '@/components/BoundedSelect';
 import AdminInspectionsAndWallets from '@/components/AdminInspectionsAndWallets';
+import { sortUniversitiesByOfficialOrder, getUniversityLabel } from '@/lib/universities';
 
 type AdminTab = 'kpis' | 'hostels' | 'unverified' | 'users' | 'inspections' | 'payments' | 'flyers' | 'messages' | 'merge' | 'reports';
 
@@ -682,7 +683,9 @@ export default function AdminPanelPage() {
   const unverifiedCount = unverifiedHostels.length;
   const unreadMsgCount = contactMessages.filter(m => m.status === 'new').length;
 
-  const campuses = Array.from(new Set(hostels.map(h => h.campus).filter(Boolean))).sort();
+  const campuses = sortUniversitiesByOfficialOrder(
+    Array.from(new Set(hostels.map(h => h.campus).filter(Boolean)))
+  );
 
   const sidebarSections: Array<{
     group: string;
@@ -749,7 +752,7 @@ export default function AdminPanelPage() {
               const isCampusSelected = activeTab === 'hostels' && campusFilter === c;
               return {
                 key: `campus_${c}`,
-                label: c,
+                label: getUniversityLabel(c),
                 count: campusList.length,
                 isActive: isCampusSelected && hostelCategoryFilter === 'all',
                 keepDrawerOpen: true,

@@ -10,6 +10,7 @@ import { Hostel, HostelPhoto, Offer, SubscriptionPlan, UserSubscription } from '
 import { expandHostelsToRoomCards, formatUGX, getRoomOfferingSummary, isDoubleRoomType, pickRoomCardPhoto } from '@/lib/utils';
 import FaIcon from '@/components/FaIcon';
 import BoundedSelect from '@/components/BoundedSelect';
+import { UGANDA_UNIVERSITIES } from '@/lib/universities';
 import { BrokerRequestsPanel, BrokerWalletPanel } from '@/components/BrokerWalletPanel';
 
 /** Reusable image & video gallery manager for creating or editing hostel listings. */
@@ -1835,13 +1836,7 @@ export default function SellerPortalPage() {
                     value={formCampus}
                     onChange={setFormCampus}
                     className="text-sm"
-                    options={[
-                      { value: 'Makerere University', label: 'Makerere University' },
-                      { value: 'MUBS', label: 'MUBS' },
-                      { value: 'Kyambogo University', label: 'Kyambogo University' },
-                      { value: 'Uganda Christian University', label: 'Uganda Christian University' },
-                      { value: 'KIU', label: 'KIU' },
-                    ]}
+                    options={UGANDA_UNIVERSITIES}
                   />
                 </div>
               </div>
@@ -2132,13 +2127,7 @@ export default function SellerPortalPage() {
                     value={editCampus}
                     onChange={setEditCampus}
                     className="text-sm"
-                    options={[
-                      { value: 'Makerere University', label: 'Makerere University' },
-                      { value: 'MUBS', label: 'MUBS' },
-                      { value: 'Kyambogo University', label: 'Kyambogo University' },
-                      { value: 'Uganda Christian University', label: 'Uganda Christian University' },
-                      { value: 'KIU', label: 'KIU' },
-                    ]}
+                    options={UGANDA_UNIVERSITIES}
                   />
                 </div>
               </div>

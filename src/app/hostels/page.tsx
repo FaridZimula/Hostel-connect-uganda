@@ -12,6 +12,7 @@ import { Hostel } from '@/types';
 import { INITIAL_HOSTELS } from '@/lib/data-store';
 import { useAuth } from '@/lib/auth-context';
 import { normalizeCampusName } from '@/lib/campus-gates';
+import { getUniversityLabel, matchesUniversity } from '@/lib/universities';
 import { expandHostelsToRoomCards } from '@/lib/utils';
 
 type CategoryKey = 'all' | 'featured' | 'flash-bookings' | 'just-for-you' | 'custodians';
@@ -127,7 +128,7 @@ function CategoryHostelsContent() {
   const hasFlashBookings = useMemo(() => {
     return hostels.some(h => {
       if (h.approvalStatus === 'pending' || h.approvalStatus === 'rejected') return false;
-      if (effectiveCampus && !h.campus.toLowerCase().includes(effectiveCampus.toLowerCase())) {
+      if (effectiveCampus && !matchesUniversity(h.campus, effectiveCampus)) {
         return false;
       }
       return h.rooms?.some(r => r.rentUgx >= 300000 && r.rentUgx <= 600000);
@@ -138,7 +139,7 @@ function CategoryHostelsContent() {
     return hostels.filter(h => {
       if (h.approvalStatus === 'pending' || h.approvalStatus === 'rejected') return false;
 
-      if (effectiveCampus && !h.campus.toLowerCase().includes(effectiveCampus.toLowerCase())) {
+      if (effectiveCampus && !matchesUniversity(h.campus, effectiveCampus)) {
         return false;
       }
 
@@ -212,7 +213,7 @@ function CategoryHostelsContent() {
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="text-center md:text-left flex flex-col items-center md:items-start">
               <h1 className="text-[24px] sm:text-[28px] font-semibold text-[#0f3a98] tracking-tight leading-tight">
-                {effectiveCampus ? `${meta.title} • ${effectiveCampus}` : meta.title}
+                {effectiveCampus ? `${meta.title} • ${getUniversityLabel(effectiveCampus)}` : meta.title}
               </h1>
               <p className="text-[13px] sm:text-[14px] text-slate-500 font-normal mt-1.5 max-w-md text-center md:text-left leading-snug">
                 {meta.subtitle}
