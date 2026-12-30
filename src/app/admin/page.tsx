@@ -1357,7 +1357,7 @@ return (
                                   <span
                                     className={`px-2 py-0.5 rounded-full text-[11px] font-semibold capitalize ${
                                       approval === 'approved'
-                                        ? 'bg-emerald-100 text-emerald-800'
+                                        ? 'bg-emerald-600 text-white'
                                         : approval === 'pending'
                                           ? 'bg-amber-100 text-amber-800'
                                           : 'bg-rose-100 text-rose-800'
@@ -1590,7 +1590,7 @@ return (
                                     Rejected
                                   </span>
                                 ) : (
-                                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
+                                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-600 text-white">
                                     Approved
                                   </span>
                                 )}
@@ -1728,14 +1728,14 @@ return (
                             <span>{u.name}</span>
                             {u.isVerified && <FaIcon icon="fa-solid fa-circle-check" className="text-[#0f3a98] text-xs" />}
                           </h3>
-                          <span className="px-2 py-0.5 rounded bg-[#e8effc] text-[#0f3a98] text-[10px] font-bold uppercase">
+                          <span className="px-2 py-0.5 rounded bg-[#0f3a98] text-[#ffbe00] text-[10px] font-bold uppercase">
                             {u.role}
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                               u.status === 'suspended'
-                                ? 'bg-rose-100 text-rose-800'
-                                : 'bg-emerald-100 text-emerald-800'
+                                ? 'bg-rose-600 text-white'
+                                : 'bg-emerald-600 text-white'
                             }`}
                           >
                             {u.status}
@@ -1892,7 +1892,7 @@ return (
                           <span
                             className={`px-2 py-0.5 rounded-full text-[11px] font-semibold capitalize ${
                               p.status === 'success'
-                                ? 'bg-emerald-100 text-emerald-800'
+                                ? 'bg-emerald-600 text-white'
                                 : p.status === 'failed'
                                   ? 'bg-rose-100 text-rose-800'
                                   : 'bg-amber-100 text-amber-800'
@@ -1986,7 +1986,7 @@ return (
                           m.status === 'new'
                             ? 'bg-amber-100 text-amber-800'
                             : m.status === 'resolved'
-                              ? 'bg-emerald-100 text-emerald-800'
+                              ? 'bg-emerald-600 text-white'
                               : 'bg-slate-100 text-slate-600'
                         }`}
                       >
@@ -2092,7 +2092,7 @@ return (
                           r.status === 'pending'
                             ? 'bg-amber-100 text-amber-800'
                             : r.status === 'resolved'
-                              ? 'bg-emerald-100 text-emerald-800'
+                              ? 'bg-emerald-600 text-white'
                               : 'bg-slate-100 text-slate-600'
                         }`}
                       >
